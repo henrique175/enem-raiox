@@ -1,10 +1,13 @@
-# ENEM Raio-X (v3.1) — Simulado Diagnóstico & Plano de Estudos (PWA)
+# ENEM Raio-X (v3.2) — Simulado Diagnóstico & Plano de Estudos (PWA)
 
 Aplicativo web instalável (PWA) mobile-first para aplicar simulados diagnósticos do ENEM, responder questão por questão dentro do próprio app, detectar falsos positivos, classificar causas de erro e gerar um plano de estudos priorizado.
 
 ## Funcionalidades principais
-- **ENEM 2024 completo embutido offline (`./banks/enem2024.json`):** 180 questões estruturadas (via dataset aberto `maritaca-ai/enem`, não oficial INEP) já incluídas no próprio app — carregamento instantâneo sem depender de API externa.
-- **Edições adicionais (2020–2023) & Importador de Provas Novas (`.json`):** suporte às provas 2020–2023 via API pública comunitária `api.enem.dev` (não oficial INEP, salvas em cache local após download) + importador de cadernos `.json` para agregar provas futuras (2025/2026+).
+- **ENEM 2026, 2025 e 2024 completos embutidos offline (`./banks/`):**
+  - **ENEM 2026 (Oficial INEP):** 1º Dia Caderno 1 Azul + 2º Dia Caderno 7 Azul (180 questões + Inglês/Espanhol Q1–Q5, gabarito oficial INEP com Q159 anulada, figuras/gráficos recortados em WebP e tema oficial da Redação).
+  - **ENEM 2025 (Oficial INEP):** 1º Dia Caderno 3 Branco + 2º Dia Caderno 8 Verde (180 questões + Inglês/Espanhol Q1–Q5, gabarito oficial INEP com Q132/Q135/Q168 anuladas, figuras/gráficos recortados em WebP e tema oficial da Redação).
+  - **ENEM 2024:** 180 questões via dataset aberto `maritaca-ai/enem` (não oficial INEP).
+- **Edições adicionais (2020–2023) & Importador de Provas Novas (`.json`):** suporte às provas 2020–2023 via API pública comunitária `api.enem.dev` (não oficial INEP, salvas em cache local após download) + importador de cadernos `.json` para agregar provas personalizadas.
 - **Aviso de amostra insuficiente & proteção contra troca de prova:** alerta quando há poucas questões respondidas (`< 30` no total ou `< 15` na área) e protege contra reaproveitamento silencioso de respostas ao trocar de edição.
 - **Modo Cartão-Resposta:** suporte nativo ao **ENEM 2024 Regular (Caderno Azul — gabarito oficial INEP)** e importação de gabarito de qualquer outra edição para quem resolve em PDF/papel.
 - **Marcação de Certeza (`C / D / X`):** detecta **Falsos Positivos** (acertos no chute `X`) e **Alertas de Falsa Confiança** (erros marcados com Certeza `C`).

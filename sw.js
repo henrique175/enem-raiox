@@ -1,5 +1,5 @@
-// Service Worker v3.1 — Inclui cache offline nativo do ENEM 2024 completo (./banks/enem2024.json)
-const CACHE_NAME = "enem-raiox-v3.1";
+// Service Worker v3.2 — Cache offline nativo de ENEM 2026, 2025 e 2024 + cache sob demanda das imagens WebP
+const CACHE_NAME = "enem-raiox-v3.2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const ASSETS = [
   "./data.js",
   "./db.js",
   "./app.js",
+  "./banks/enem2026.json",
+  "./banks/enem2025.json",
   "./banks/enem2024.json",
   "./manifest.webmanifest",
   "./icons/icon-192.png",

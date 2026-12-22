@@ -13,11 +13,28 @@
   const loadingBanks = {};
 
   const LOCAL_EDITIONS = {
+    local_2026: {
+      year: 2026,
+      url: "./banks/enem2026.json",
+      name: "ENEM 2026 — Prova Completa na Tela (Oficial INEP • Offline)",
+      sourceLabel: "Cadernos Oficiais INEP (1º Dia Caderno 1 Azul / 2º Dia Caderno 7 Azul, Q159 anulada)",
+      hasSpanish: true,
+      essayTheme: "A valorização do Sistema Único de Saúde (SUS) como direito universal"
+    },
+    local_2025: {
+      year: 2025,
+      url: "./banks/enem2025.json",
+      name: "ENEM 2025 — Prova Completa na Tela (Oficial INEP • Offline)",
+      sourceLabel: "Cadernos Oficiais INEP (1º Dia Caderno 3 Branco / 2º Dia Caderno 8 Verde, Q132/Q135/Q168 anuladas)",
+      hasSpanish: true,
+      essayTheme: "Perspectivas acerca do envelhecimento na sociedade brasileira"
+    },
     local_2024: {
       year: 2024,
       url: "./banks/enem2024.json",
       name: "ENEM 2024 — Prova Completa na Tela (Embutida Offline)",
       sourceLabel: "banco local embutido (dataset aberto maritaca-ai/enem — não oficial INEP)",
+      hasSpanish: false,
       essayTheme: D.editions.enem2024_azul.essayTheme
     }
   };
@@ -41,7 +58,7 @@
     return isLocalEdition(editionId) || isApiEdition(editionId);
   }
 
-  function createSimulation(title = "Diagnóstico #1 — ENEM 2024 Completo", editionId = "local_2024") {
+  function createSimulation(title = "Diagnóstico #1 — ENEM 2026 Completo", editionId = "local_2026") {
     const theme = LOCAL_EDITIONS[editionId]?.essayTheme || API_EDITIONS[editionId]?.essayTheme || D.editions.enem2024_azul.essayTheme;
     return {
       id: "sim_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -202,17 +219,21 @@
     return bank.byKey[String(qNum)] || null;
   }
 
+  function isAllowedImageUrl(url) {
+    if (!url || typeof url !== "string" || url.includes("broken-image.svg")) return false;
+    if (/^\.\/banks\/img\/[a-zA-Z0-9_\-\/]+\.(webp|png|jpg|jpeg)$/i.test(url)) return true;
+    return url.startsWith("https://enem.dev/") ||
+      url.startsWith("https://api.enem.dev/") ||
+      url.startsWith("https://raw.githubusercontent.com/");
+  }
+
   // Renderizador Markdown 100% seguro contra XSS (escapa HTML primeiro)
   function renderSafeMarkdown(text) {
     if (!text) return "";
     let safe = escapeHtml(text);
-    // Imagens Markdown ![alt](https://...) — apenas domínios permitidos na CSP
-    safe = safe.replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, (_, alt, url) => {
-      if (url.includes("broken-image.svg")) return "";
-      const allowed = url.startsWith("https://enem.dev/") ||
-        url.startsWith("https://api.enem.dev/") ||
-        url.startsWith("https://raw.githubusercontent.com/");
-      if (!allowed) return "";
+    // Imagens Markdown ![alt](url) — apenas caminhos locais seguros ou domínios permitidos na CSP
+    safe = safe.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      if (!isAllowedImageUrl(url)) return "";
       return `<img src="${url}" alt="${alt || "Imagem da questão"}" loading="lazy" />`;
     });
     // Cabeçalhos simples (## Titulo)
@@ -532,7 +553,7 @@
       infoBox.innerHTML = `
         <strong>${loc.name}</strong><br/>
         As 180 questões aparecem <strong>uma a uma dentro do app</strong> sem depender de API externa.<br/>
-        <small class="muted" style="margin:4px 0 0;display:block;">Fonte: ${loc.sourceLabel}. Q1–Q5 disponíveis em Inglês.</small>
+        <small class="muted" style="margin:4px 0 0;display:block;">Fonte: ${loc.sourceLabel}. ${loc.hasSpanish ? "Q1–Q5 disponíveis em Inglês e Espanhol." : "Q1–Q5 disponíveis em Inglês."}</small>
         <div style="margin-top:8px;">
           ${isCached ? `<span class="badge badge-green">✓ Prova carregada e pronta offline</span>` : `<span class="badge badge-blue">Carregamento instantâneo ao abrir a prova</span>`}
         </div>
@@ -743,8 +764,7 @@
     let questionBodyHtml = "";
     if (qData) {
       const extraFilesHtml = (qData.files || [])
-        .filter(url => url && !url.includes("broken-image.svg") && !(qData.context || "").includes(url))
-        .filter(url => url.startsWith("https://enem.dev/") || url.startsWith("https://api.enem.dev/"))
+        .filter(url => isAllowedImageUrl(url) && !(qData.context || "").includes(url))
         .map(url => `<img src="${url}" alt="Imagem da questão ${q}" loading="lazy" />`)
         .join("");
 
@@ -754,7 +774,7 @@
         : "";
 
       const altsHtml = (qData.alternatives || []).map(alt => {
-        const imgHtml = alt.file && !alt.file.includes("broken-image.svg") && alt.file.startsWith("https://enem.dev/")
+        const imgHtml = isAllowedImageUrl(alt.file)
           ? `<img class="alt-img" src="${alt.file}" alt="Alternativa ${alt.letter}" loading="lazy" />`
           : "";
         return `
@@ -775,7 +795,7 @@
         `<button class="focus-opt-btn ${r.ans === letter ? "selected" : ""}" data-ans="${letter}">${letter}</button>`
       ).join("");
       questionBodyHtml = `
-        <p class="muted" style="margin-bottom:10px;">Modo Cartão-Resposta (use o PDF oficial ao lado). Para ver a questão na tela, escolha <strong>ENEM 2023/2022/2021/2020</strong> na aba Início.</p>
+        <p class="muted" style="margin-bottom:10px;">Modo Cartão-Resposta (use o PDF oficial ao lado). Para ver a questão na tela, escolha <strong>ENEM 2026 / 2025 / 2024</strong> na aba Início.</p>
         <div class="focus-options">${optsHtml}</div>
       `;
     }
