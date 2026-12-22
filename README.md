@@ -1,8 +1,13 @@
-# ENEM Raio-X (v3.2) — Simulado Diagnóstico & Plano de Estudos (PWA)
+# ENEM Raio-X (v3.3) — Simulado Diagnóstico & Plano de Estudos (PWA)
 
 Aplicativo web instalável (PWA) mobile-first para aplicar simulados diagnósticos do ENEM, responder questão por questão dentro do próprio app, detectar falsos positivos, classificar causas de erro e gerar um plano de estudos priorizado.
 
 ## Funcionalidades principais
+- **🎲 Simulado Misto Aleatório Estratificado (Multi-Provas):**
+  - Sorteia questões reais de múltiplas edições (**ENEM 2026 + 2025 + 2024 offline** e, opcionalmente, **2020–2023**) de forma **estratificada e balanceada** por área, idioma (Q1–Q5) e ano.
+  - Exclui automaticamente questões anuladas e prioriza **questões inéditas** (evitando repetir itens já respondidos em simulados anteriores).
+  - Permite escolher o formato: **Diagnóstico Rápido (60q — 15/área)**, **Meio Simulado (100q — 25/área)** ou **Completo Oficial (180q — 45/área)**, com estimativa INEP proporcional e comparativo de desempenho por edição.
+- **Modo Claro & Escuro (1 toque):** alternância imediata no topo (`☀ Claro` / `🌙 Escuro`), persistida localmente e sincronizada com a barra do navegador mobile (`theme-color`).
 - **ENEM 2026, 2025 e 2024 completos embutidos offline (`./banks/`):**
   - **ENEM 2026 (Oficial INEP):** 1º Dia Caderno 1 Azul + 2º Dia Caderno 7 Azul (180 questões + Inglês/Espanhol Q1–Q5, gabarito oficial INEP com Q159 anulada, figuras/gráficos recortados em WebP e tema oficial da Redação).
   - **ENEM 2025 (Oficial INEP):** 1º Dia Caderno 3 Branco + 2º Dia Caderno 8 Verde (180 questões + Inglês/Espanhol Q1–Q5, gabarito oficial INEP com Q132/Q135/Q168 anuladas, figuras/gráficos recortados em WebP e tema oficial da Redação).

@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>ENEM Raio-X — App Diagnóstico & Plano de Estudos</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3.3" />
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
       <div>
         <div class="brand-title-row">
           <h1>ENEM Raio-X</h1>
-          <span class="version-pill">v3.2</span>
+          <span class="version-pill">v3.3</span>
           <span class="save-pill" id="saveIndicator">✓ Salvo</span>
         </div>
         <p class="subtitle" id="activeSimLabel">Carregando simulado...</p>
@@ -110,6 +110,7 @@
             <div class="form-group">
               <label for="selectEdition">Prova / Caderno</label>
               <select id="selectEdition">
+                <option value="mixed_all">🎲 Simulado Misto Aleatório (Todas as Provas — Estratificado)</option>
                 <option value="local_2026">ENEM 2026 — Prova Completa na Tela (Oficial INEP • Offline)</option>
                 <option value="local_2025">ENEM 2025 — Prova Completa na Tela (Oficial INEP • Offline)</option>
                 <option value="local_2024">ENEM 2024 — Prova Completa na Tela (Embutida Offline)</option>
@@ -130,6 +131,41 @@
               <a href="https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos" target="_blank" rel="noopener" class="link-btn">
                 ↗ Baixar PDF Oficial no Portal do INEP
               </a>
+            </div>
+          </div>
+
+          <div class="card-sub" id="mixedConfigBox" hidden>
+            <h3>🎲 Configurar Simulado Misto Estratificado</h3>
+            <p class="muted" style="margin-bottom:10px;">
+              Sorteio balanceado por área, idioma e edição (exclui questões anuladas e evita repetir questões já feitas em outros simulados).
+            </p>
+            <div class="form-group">
+              <label for="selectMixedSize">Tamanho da Prova</label>
+              <select id="selectMixedSize">
+                <option value="15">Diagnóstico Rápido — 60 questões (15 por área • ~3h total)</option>
+                <option value="25">Meio Simulado — 100 questões (25 por área • ~5h total)</option>
+                <option value="45" selected>Simulado Completo — 180 questões (45 por área • padrão ENEM)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Provas incluídas no sorteio</label>
+              <div class="mixed-sources-grid" id="mixedSourcesGrid">
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="local_2026" checked /> ENEM 2026 (Offline)</label>
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="local_2025" checked /> ENEM 2025 (Offline)</label>
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="local_2024" checked /> ENEM 2024 (Offline)</label>
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="api_2023" /> ENEM 2023 (API)</label>
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="api_2022" /> ENEM 2022 (API)</label>
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="api_2021" /> ENEM 2021 (API)</label>
+                <label class="check-pill"><input type="checkbox" class="mixed-src-cb" value="api_2020" /> ENEM 2020 (API)</label>
+              </div>
+            </div>
+            <label class="check-item" style="margin-bottom:12px;">
+              <input type="checkbox" id="cbMixedAvoidRepeated" checked />
+              <span>Evitar questões já respondidas em simulados anteriores</span>
+            </label>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" id="btnGenerateMixed">🎲 Sortear / Atualizar Caderno</button>
+              <span class="muted" id="mixedDeckSummary" style="margin:0;"></span>
             </div>
           </div>
 
@@ -353,6 +389,12 @@
         </div>
       </div>
 
+      <div class="card" id="mixedEditionBreakdownCard" style="margin-top: 18px;" hidden>
+        <h3>🎲 Desempenho por Edição no Simulado Misto</h3>
+        <p class="muted">Comparativo de acertos reais entre as diferentes provas sorteadas neste simulado.</p>
+        <div id="mixedEditionBreakdown"></div>
+      </div>
+
       <div class="card" style="margin-top: 18px;">
         <h3>Matriz das 4 Ondas de Estudo</h3>
         <div class="waves-grid" id="wavesGrid"></div>
@@ -399,8 +441,8 @@
     <button class="bnav-btn" data-tab="dashboard"><span class="bnav-ico">📊</span><span>Diagnóstico</span></button>
   </nav>
 
-  <script src="data.js"></script>
-  <script src="db.js"></script>
-  <script src="app.js"></script>
+  <script src="data.js?v=3.3"></script>
+  <script src="db.js?v=3.3"></script>
+  <script src="app.js?v=3.3"></script>
 </body>
 </html>

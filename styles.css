@@ -435,6 +435,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); b
 .c5-box { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
 .checklist { display: grid; gap: 8px; margin-top: 8px; }
 .check-item { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.mixed-sources-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.check-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.check-pill input { width: auto; margin: 0; }
 
 /* Conferência & Erros */
 .review-header {
