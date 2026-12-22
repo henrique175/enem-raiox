@@ -617,11 +617,15 @@
   // ==================== CRONÔMETRO ====================
   function ensureTimer(sessionId, minutes) {
     const s = sim();
+    const expectedSec = Math.max(60, Math.round(minutes * 60));
     if (!s.timers[sessionId]) {
       s.timers[sessionId] = {
         elapsedSec: 0, running: false, startedAt: null,
-        totalSec: minutes * 60, extraMode: false, alertsFired: {}
+        totalSec: expectedSec, extraMode: false, alertsFired: {}
       };
+    } else if (s.timers[sessionId].elapsedSec === 0 && !s.timers[sessionId].running && s.timers[sessionId].totalSec !== expectedSec) {
+      // Sincroniza duração automaticamente quando o formato muda (ex: 60q -> 45 min/área, 100q -> 75 min/área)
+      s.timers[sessionId].totalSec = expectedSec;
     }
     return s.timers[sessionId];
   }
@@ -735,12 +739,13 @@
   // ==================== ABA 1: SETUP & SIMULADOS ====================
   function getSimQuickSummary(targetSim) {
     let answered = 0, realHits = 0;
-    for (let q = 1; q <= 180; q++) {
+    const totalQ = getTotalQuestions(targetSim);
+    for (let q = 1; q <= totalQ; q++) {
       const ev = evaluateQuestion(q, targetSim);
       if (ev.status !== "blank") answered++;
       if (ev.status === "correct") realHits++;
     }
-    return { answered, realHits };
+    return { answered, realHits, totalQ };
   }
 
   function renderSetupTab() {
@@ -758,7 +763,7 @@
             <span class="sim-item-title">${escapeHtml(item.title)}</span>
             ${isAct ? `<span class="badge badge-blue">Ativo</span>` : ""}
           </div>
-          <div class="sim-item-meta">${dateStr} • ${sum.answered}/180 resp. • ${sum.realHits} acertos reais</div>
+          <div class="sim-item-meta">${dateStr} • ${sum.answered}/${sum.totalQ} resp. • ${sum.realHits} acertos reais</div>
           <div class="sim-item-actions">
             <span class="muted" style="margin:0;font-size:11px;">${item.config.mode === "real" ? "2 Dias" : "Modular"}</span>
             ${root.simulations.length > 1 ? `<button class="btn btn-danger-ghost btn-sm btn-del-sim" data-del="${item.id}">Excluir</button>` : ""}
@@ -970,6 +975,7 @@
     if (!sessions.some(x => x.id === s.activeSessionId)) s.activeSessionId = sessions[0].id;
     const cur = sessions.find(x => x.id === s.activeSessionId);
     ensureTimer(cur.id, cur.minutes);
+    tickTimers();
 
     if (!s.focusQ || s.focusQ < cur.start || s.focusQ > cur.end) {
       s.focusQ = cur.start;
@@ -1010,11 +1016,11 @@
       if (r?.flagged) flagCount++;
     }
     document.getElementById("examStatsStrip").innerHTML = `
-      <div class="stat-chip"><div class="label">Resp.</div><div class="value">${answered}/${total}</div></div>
-      <div class="stat-chip"><div class="label">Certeza</div><div class="value" style="color:var(--success)">${cCount}</div></div>
-      <div class="stat-chip"><div class="label">Dúvida</div><div class="value" style="color:var(--warning)">${dCount}</div></div>
-      <div class="stat-chip"><div class="label">Chute</div><div class="value" style="color:var(--danger)">${xCount}</div></div>
-      <div class="stat-chip"><div class="label">⚑ Rev.</div><div class="value">${flagCount}</div></div>
+      <div class="stat-chip"><div class="label">Resp. (${cur.id})</div><div class="value">${answered}/${total}</div></div>
+      <div class="stat-chip"><div class="label">Certeza (${cur.id})</div><div class="value" style="color:var(--success)">${cCount}</div></div>
+      <div class="stat-chip"><div class="label">Dúvida (${cur.id})</div><div class="value" style="color:var(--warning)">${dCount}</div></div>
+      <div class="stat-chip"><div class="label">Chute (${cur.id})</div><div class="value" style="color:var(--danger)">${xCount}</div></div>
+      <div class="stat-chip"><div class="label">⚑ Rev. (${cur.id})</div><div class="value">${flagCount}</div></div>
     `;
 
     const filter = document.getElementById("filterQuestions").value;
@@ -1546,6 +1552,15 @@
       }
     }
 
+    const areaDisc = document.getElementById("areaScoreDisclaimer");
+    if (areaDisc) {
+      if (isMixedEdition(s.config.editionId)) {
+        areaDisc.innerHTML = `* <strong>Simulado Misto:</strong> a estimativa projeta proporcionalmente o percentual de acertos para a escala de 45 questões. Como as questões vêm de edições diferentes com níveis de dificuldade distintos, trate esta faixa apenas como <strong>referência aproximada</strong> (não substitui a TRI oficial).`;
+      } else {
+        areaDisc.textContent = `* Estimativa baseada na faixa histórica de acertos do INEP (2024–2025), ajustada para anuladas. Serve como ordem de grandeza e não substitui o cálculo oficial da TRI por item.`;
+      }
+    }
+
     const mixedCard = document.getElementById("mixedEditionBreakdownCard");
     if (mixedCard) {
       const yrEntries = Object.entries(yearStats).sort((a, b) => Number(b[0]) - Number(a[0]));
@@ -1866,7 +1881,14 @@
       const s = sim();
       if (!s.config.mixedConfig) s.config.mixedConfig = { perArea: 45, sources: ["local_2026", "local_2025", "local_2024"], avoidRepeated: true };
       s.config.mixedConfig.perArea = Number(e.target.value);
+      const answeredCount = Object.values(s.responses).filter(r => r && r.ans).length;
+      if (answeredCount === 0) {
+        s.mixedDeck = null;
+        s.timers = {};
+      }
       scheduleSave();
+      renderSetupTab();
+      tickTimers();
     });
     document.getElementById("cbMixedAvoidRepeated")?.addEventListener("change", e => {
       const s = sim();
