@@ -26,6 +26,15 @@ body.light {
   --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
 }
 
+body.light .version-pill { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
+body.light .badge-green { background: rgba(16, 185, 129, 0.14); color: #047857; }
+body.light .badge-amber { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+body.light .badge-red { background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
+body.light .badge-blue { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+body.light .alert-banner { background: #fef3c7; border-color: #f59e0b; color: #78350f; }
+body.light .q-stem img, body.light .alt-img { border: 1px solid var(--border); }
+body.light .save-pill { color: #047857; }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 body {
@@ -36,6 +45,7 @@ body {
   line-height: 1.5;
   min-height: 100vh;
   padding-bottom: calc(74px + var(--safe-bottom));
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 /* Topbar */

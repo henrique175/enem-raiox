@@ -1534,7 +1534,7 @@
 
     document.getElementById("btnTheme").addEventListener("click", () => {
       root.theme = root.theme === "dark" ? "light" : "dark";
-      document.body.classList.toggle("light", root.theme === "light");
+      applyTheme(root.theme);
       scheduleSave();
     });
 
@@ -1816,8 +1816,20 @@
     });
   }
 
+  function applyTheme(theme) {
+    const isLight = theme === "light";
+    document.body.classList.toggle("light", isLight);
+    const btn = document.getElementById("btnTheme");
+    if (btn) {
+      btn.textContent = isLight ? "🌙 Escuro" : "☀ Claro";
+      btn.title = isLight ? "Mudar para modo escuro" : "Mudar para modo claro";
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", isLight ? "#ffffff" : "#0b1120");
+  }
+
   function initUI() {
-    document.body.classList.toggle("light", root.theme === "light");
+    applyTheme(root.theme);
     document.getElementById("btnToggleSound").textContent = root.soundOn ? "🔔" : "🔕";
     renderSetupTab();
     switchTab(root.activeTab || "setup");

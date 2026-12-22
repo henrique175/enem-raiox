@@ -1,5 +1,5 @@
 // Service Worker v3.2 — Cache offline nativo de ENEM 2026, 2025 e 2024 + cache sob demanda das imagens WebP
-const CACHE_NAME = "enem-raiox-v3.2";
+const CACHE_NAME = "enem-raiox-v3.2.1";
 const ASSETS = [
   "./",
   "./index.html",
