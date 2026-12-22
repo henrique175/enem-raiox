@@ -1,0 +1,178 @@
+// Camada de Persistência Robusta & Segura:
+// - IndexedDB + espelho localStorage + navigator.storage.persist()
+// - Proteção contra Prototype Pollution e auto-reparo de schema
+// - Backup criptografado opcional com AES-GCM 256-bit + PBKDF2 (Web Crypto API nativa)
+
+window.ENEM_DB = (() => {
+  const DB_NAME = "EnemRaioXDB";
+  const DB_VERSION = 1;
+  const STORE_NAME = "app_state";
+  const STATE_KEY = "root_v2";
+  const FALLBACK_KEY = "enem_raiox_root_v2";
+
+  let dbInstance = null;
+
+  function openDB() {
+    return new Promise((resolve) => {
+      if (dbInstance) return resolve(dbInstance);
+      if (!("indexedDB" in window)) return resolve(null);
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
+      req.onsuccess = () => {
+        dbInstance = req.result;
+        resolve(dbInstance);
+      };
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  async function requestPersistence() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        return await navigator.storage.persist();
+      }
+    } catch {}
+    return false;
+  }
+
+  // Remove chaves perigosas (__proto__, constructor, prototype) recursivamente
+  function sanitizeObject(value, depth = 0) {
+    if (depth > 12) return null;
+    if (value === null || typeof value !== "object") return value;
+    if (Array.isArray(value)) {
+      return value.slice(0, 500).map(item => sanitizeObject(item, depth + 1));
+    }
+    const clean = {};
+    for (const key of Object.keys(value)) {
+      if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+      clean[key] = sanitizeObject(value[key], depth + 1);
+    }
+    return clean;
+  }
+
+  // Valida estrutura mínima de um backup antes de importar
+  function validateImportedRoot(raw) {
+    const clean = sanitizeObject(raw);
+    if (!clean || typeof clean !== "object") return null;
+    if (!Array.isArray(clean.simulations) || clean.simulations.length === 0) return null;
+    const validSims = clean.simulations.filter(s => s && typeof s === "object" && typeof s.id === "string");
+    if (!validSims.length) return null;
+    clean.simulations = validSims.slice(0, 50);
+    return clean;
+  }
+
+  // ==================== CRIPTOGRAFIA AES-GCM 256-BIT (NATIVA) ====================
+  function toBase64(bytes) {
+    let bin = "";
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
+
+  function fromBase64(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function deriveKey(password, salt) {
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey(
+      "raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" },
+      baseKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
+    );
+  }
+
+  async function encryptBackup(stateObj, password) {
+    if (!crypto?.subtle) throw new Error("Web Crypto indisponível neste navegador.");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt);
+    const plainBytes = new TextEncoder().encode(JSON.stringify(stateObj));
+    const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plainBytes);
+    return {
+      format: "ENEM_RAIOX_ENCRYPTED_V1",
+      alg: "AES-256-GCM",
+      kdf: "PBKDF2-SHA256-120000",
+      salt: toBase64(salt),
+      iv: toBase64(iv),
+      data: toBase64(new Uint8Array(cipherBuf))
+    };
+  }
+
+  async function decryptBackup(payload, password) {
+    if (!crypto?.subtle) throw new Error("Web Crypto indisponível neste navegador.");
+    const salt = fromBase64(payload.salt);
+    const iv = fromBase64(payload.iv);
+    const cipher = fromBase64(payload.data);
+    const key = await deriveKey(password, salt);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+    const jsonStr = new TextDecoder().decode(plainBuf);
+    return validateImportedRoot(JSON.parse(jsonStr));
+  }
+
+  async function load() {
+    await requestPersistence();
+    const db = await openDB();
+    if (db) {
+      try {
+        const data = await new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (data) return sanitizeObject(data);
+      } catch {}
+    }
+
+    try {
+      const rawV2 = localStorage.getItem(FALLBACK_KEY);
+      if (rawV2) return sanitizeObject(JSON.parse(rawV2));
+      const rawV1 = localStorage.getItem("enem_raiox_state_v1");
+      if (rawV1) return { _migratedV1: sanitizeObject(JSON.parse(rawV1)) };
+    } catch {}
+    return null;
+  }
+
+  async function save(stateObj) {
+    const serialized = sanitizeObject(JSON.parse(JSON.stringify(stateObj)));
+    try {
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify(serialized));
+    } catch {}
+
+    const db = await openDB();
+    if (db) {
+      try {
+        await new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(serialized, STATE_KEY);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch {}
+    }
+    return true;
+  }
+
+  return {
+    load,
+    save,
+    requestPersistence,
+    sanitizeObject,
+    validateImportedRoot,
+    encryptBackup,
+    decryptBackup
+  };
+})();

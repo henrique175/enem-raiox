@@ -1,0 +1,26 @@
+{
+  "name": "ENEM Raio-X — Simulado Diagnóstico & Plano de Estudos",
+  "short_name": "ENEM Raio-X",
+  "description": "Simulado diagnóstico oficial do ENEM com cronômetro, detecção de falsos positivos, estimativa TRI, caderno de erros e plano de estudos offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

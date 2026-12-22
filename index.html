@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ENEM Raio-X" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <title>ENEM Raio-X — App Diagnóstico & Plano de Estudos</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">EX</div>
+      <div>
+        <div class="brand-title-row">
+          <h1>ENEM Raio-X</h1>
+          <span class="save-pill" id="saveIndicator">✓ Salvo</span>
+        </div>
+        <p class="subtitle" id="activeSimLabel">Carregando simulado...</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="btn btn-primary btn-sm" id="btnInstallPwa" hidden>📲 Instalar App</button>
+      <button class="btn btn-ghost btn-sm" id="btnTheme" title="Alternar tema">☀</button>
+      <button class="btn btn-ghost btn-sm" id="btnExportJson" title="Fazer backup">⬇ Backup</button>
+      <label class="btn btn-ghost btn-sm file-btn" title="Restaurar backup">
+        ⬆
+        <input type="file" id="inputImportJson" accept=".json" hidden />
+      </label>
+    </div>
+  </header>
+
+  <!-- Barra de Cronômetro Global (fixa durante a prova) -->
+  <section class="timer-bar" id="globalTimerBar" hidden>
+    <div class="timer-top-row">
+      <div class="timer-left">
+        <span class="timer-session-label" id="timerSessionLabel">Linguagens</span>
+        <span class="timer-mode-pill" id="timerModePill">Pronto</span>
+      </div>
+      <div class="timer-clock" id="timerClock">02:15:00</div>
+      <div class="timer-right">
+        <button class="btn btn-primary btn-sm" id="btnTimerToggle">▶</button>
+        <button class="btn btn-ghost btn-sm" id="btnWakeLock" title="Manter tela ligada">💡</button>
+        <button class="btn btn-ghost btn-sm" id="btnToggleSound" title="Alertas sonoros e vibração">🔔</button>
+        <button class="btn btn-ghost btn-sm" id="btnTimerReset" title="Reiniciar cronômetro">↺</button>
+      </div>
+    </div>
+    <div class="timer-progress-wrap">
+      <div class="timer-progress-fill" id="timerProgressFill"></div>
+    </div>
+  </section>
+
+  <!-- Navegação Desktop -->
+  <nav class="tabs desktop-only" role="tablist">
+    <button class="tab active" data-tab="setup">1. Início & Simulados</button>
+    <button class="tab" data-tab="exam">2. Prova & Cronômetro</button>
+    <button class="tab" data-tab="essay">3. Redação (C1–C5)</button>
+    <button class="tab" data-tab="review">4. Conferência & Erros</button>
+    <button class="tab" data-tab="dashboard">5. Diagnóstico & Plano</button>
+  </nav>
+
+  <main class="container">
+    <!-- ==================== ABA 1: INÍCIO & SIMULADOS ==================== -->
+    <section class="panel active" id="tab-setup">
+      <!-- Meus Simulados (Histórico Persistente) -->
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header-row">
+          <div>
+            <h2>Meus Simulados Salvos</h2>
+            <p class="muted" style="margin:0;">Cada clique fica salvo automaticamente no celular. Você pode pausar e retomar quando quiser.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnNewSim">+ Novo Simulado</button>
+        </div>
+        <div class="sims-list" id="simsList"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Configurar Simulado Atual</h2>
+          <div class="form-group">
+            <label for="inputSimTitle">Nome deste Simulado</label>
+            <input type="text" id="inputSimTitle" placeholder="Ex: Diagnóstico #1 — ENEM 2024 Azul" />
+          </div>
+
+          <div class="form-group">
+            <label for="selectMode">Formato de Execução</label>
+            <select id="selectMode">
+              <option value="modular">Modular por Área (2h15/área + 1h15 Redação)</option>
+              <option value="real">Simulação Real (Dia 1: 5h30 | Dia 2: 5h00)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="selectLanguage">Idioma (Q1–Q5)</label>
+              <select id="selectLanguage">
+                <option value="ingles">Inglês</option>
+                <option value="espanhol">Espanhol</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="selectEdition">Gabarito Oficial</label>
+              <select id="selectEdition">
+                <option value="enem2024_azul">ENEM 2024 — Caderno Azul</option>
+                <option value="custom">Outra Edição (Importar)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="info-box" id="editionInfoBox">
+            <strong>ENEM 2024 Regular — Caderno Azul (Oficial INEP)</strong><br />
+            180 questões verificadas (incluindo Q129 anulada oficialmente).
+            <div style="margin-top: 8px;">
+              <a href="https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos" target="_blank" rel="noopener" class="link-btn">
+                ↗ Baixar PDF Oficial no Portal do INEP
+              </a>
+            </div>
+          </div>
+
+          <div class="card-sub" id="customKeyBox" hidden>
+            <h3>Importar Gabarito de Outra Edição</h3>
+            <p class="muted">Cole pares <code>1 A 2 B...</code> ou sequência de letras A–E (<code>*</code> para anulada).</p>
+            <div class="form-group">
+              <input type="text" id="customEditionName" placeholder="Ex: ENEM 2025 — Caderno Azul" />
+            </div>
+            <div class="form-group">
+              <textarea id="customKeyText" rows="3" placeholder="Cole o gabarito oficial aqui..."></textarea>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnParseCustomKey">Carregar Gabarito</button>
+            <span class="muted" id="customKeyStatus" style="margin-left: 8px;"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Metas & Plano Semanal</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="inputTargetCourse">Curso / Objetivo</label>
+              <input type="text" id="inputTargetCourse" placeholder="Ex: Medicina, Direito..." />
+            </div>
+            <div class="form-group">
+              <label for="inputWeeklyHours">Horas / semana</label>
+              <input type="number" id="inputWeeklyHours" min="4" max="70" value="20" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Nota Alvo (TRI / Redação)</label>
+            <div class="targets-grid">
+              <div class="target-item"><span>Linguagens</span><input type="number" id="targetLC" min="400" max="800" step="10" value="680" /></div>
+              <div class="target-item"><span>Humanas</span><input type="number" id="targetCH" min="400" max="860" step="10" value="720" /></div>
+              <div class="target-item"><span>Natureza</span><input type="number" id="targetCN" min="400" max="870" step="10" value="720" /></div>
+              <div class="target-item"><span>Matemática</span><input type="number" id="targetMT" min="400" max="980" step="10" value="800" /></div>
+              <div class="target-item"><span>Redação</span><input type="number" id="targetRED" min="400" max="1000" step="20" value="900" /></div>
+            </div>
+          </div>
+
+          <div class="info-box" id="iosInstallHint" hidden>
+            <strong>📲 Instalar no iPhone / iPad:</strong> toque no botão <strong>Compartilhar</strong> do Safari e escolha <strong>"Adicionar à Tela de Início"</strong> para usar em tela cheia e offline.
+          </div>
+
+          <div style="margin-top: 16px;">
+            <button class="btn btn-primary btn-lg" id="btnGoToExam">Ir para a Prova →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: PROVA & CRONÔMETRO ==================== -->
+    <section class="panel" id="tab-exam">
+      <div class="exam-toolbar">
+        <div class="session-pills" id="sessionPills"></div>
+        <div class="exam-controls-right">
+          <div class="segmented" id="viewModeToggle">
+            <button class="seg-btn active" data-view="focus">🎯 1 por vez</button>
+            <button class="seg-btn" data-view="list">☰ Lista</button>
+          </div>
+          <select id="filterQuestions">
+            <option value="all">Todas</option>
+            <option value="blank">Em branco</option>
+            <option value="flagged">Marcadas (⚑)</option>
+            <option value="D">Dúvidas (D)</option>
+            <option value="X">Chutes (X)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="exam-stats-strip" id="examStatsStrip"></div>
+
+      <div class="alert-banner" id="extraTimeBanner" hidden>
+        ⏱ <strong>Tempo regulamentar encerrado!</strong> Questões marcadas agora recebem automaticamente a tag <strong>Tempo Extra (TMP)</strong>.
+      </div>
+
+      <!-- Modo Foco (1 Questão por Vez — Ergonômico para Celular) -->
+      <div id="focusContainer" class="focus-wrap" hidden></div>
+
+      <!-- Modo Lista -->
+      <div id="answerSheet" class="answer-sheet"></div>
+
+      <div style="margin-top: 18px; text-align: right;">
+        <button class="btn btn-success btn-lg" id="btnFinishSession">✓ Conferir Gabarito & Analisar Erros</button>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: REDAÇÃO ==================== -->
+    <section class="panel" id="tab-essay">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Redação</h2>
+            <span class="badge badge-blue">Meta: 1h15</span>
+          </div>
+          <div class="form-group">
+            <label for="inputEssayTheme">Tema da Redação</label>
+            <input type="text" id="inputEssayTheme" />
+          </div>
+          <div class="essay-timer-box">
+            <div class="timer-clock" id="essayClock">01:15:00</div>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" id="btnEssayTimerToggle">▶ Iniciar</button>
+              <button class="btn btn-ghost btn-sm" id="btnEssayTimerReset">↺</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top: 14px;">
+            <label for="inputEssayNotes">Tese, Repertórios e Anotações</label>
+            <textarea id="inputEssayNotes" rows="6" placeholder="Anote sua tese, repertórios usados e dificuldades..."></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>5 Competências (INEP)</h2>
+            <div class="essay-total-pill" id="essayTotalScore">0 / 1000</div>
+          </div>
+          <div id="essayCompetenciesList"></div>
+          <div class="c5-box">
+            <div class="card-header-row">
+              <h3>C5 — Proposta de Intervenção</h3>
+              <strong id="c5ScoreBadge">0 pts</strong>
+            </div>
+            <div id="essayC5Checklist" class="checklist"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 4: CONFERÊNCIA & ERROS ==================== -->
+    <section class="panel" id="tab-review">
+      <div class="review-header">
+        <div>
+          <h2>Conferência & Caderno de Erros</h2>
+          <p class="muted">Classifique erros e <strong>Falsos Positivos (X)</strong> para gerar o diagnóstico por assunto.</p>
+        </div>
+        <div class="btn-row">
+          <select id="reviewAreaFilter">
+            <option value="ALL">Todas as Áreas</option>
+            <option value="LC">Linguagens</option>
+            <option value="CH">Humanas</option>
+            <option value="CN">Natureza</option>
+            <option value="MT">Matemática</option>
+          </select>
+          <select id="reviewStatusFilter">
+            <option value="actionable">Erros + Falsos Positivos</option>
+            <option value="wrong">Apenas Erros</option>
+            <option value="fpo">Apenas Falsos Positivos (X)</option>
+            <option value="alert">Apenas Alertas (C errado)</option>
+            <option value="all">Todas Respondidas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="review-summary-strip" id="reviewSummaryStrip"></div>
+      <div class="review-list" id="reviewList"></div>
+    </section>
+
+    <!-- ==================== ABA 5: DIAGNÓSTICO & PLANO ==================== -->
+    <section class="panel" id="tab-dashboard">
+      <div class="review-header no-print">
+        <div>
+          <h2>Diagnóstico Completo & Plano</h2>
+          <p class="muted" id="diagHeaderSub">Retrato real do seu nível, pontos fracos e prioridades.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" id="btnShareReport">📤 Compartilhar</button>
+          <button class="btn btn-ghost btn-sm" id="btnExportMarkdown">📄 .MD</button>
+          <button class="btn btn-primary btn-sm" id="btnPrintPdf">🖨 PDF</button>
+        </div>
+      </div>
+
+      <!-- Diagnóstico Prescritivo Automático -->
+      <div class="card insight-card" id="prescriptiveInsights" style="margin-bottom: 18px;"></div>
+
+      <div class="kpi-grid" id="dashboardKpis"></div>
+
+      <h3 class="section-title">Nível por Área (Acertos Reais vs. TRI)</h3>
+      <div class="areas-grid" id="dashboardAreas"></div>
+
+      <div class="grid-2" style="margin-top: 18px;">
+        <div class="card">
+          <h3>Top Assuntos que Mais Tiraram Pontos</h3>
+          <p class="muted">Ranking automático dos temas classificados no seu Caderno de Erros.</p>
+          <div id="topTopicsChart"></div>
+        </div>
+
+        <div class="card">
+          <h3>Raio-X das Causas de Erro</h3>
+          <p class="muted">Onde seus pontos estão vazando (incluindo Falsos Positivos).</p>
+          <div id="causesChart"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 18px;">
+        <div class="card">
+          <h3>Plano Semanal Automático</h3>
+          <p class="muted" id="weeklyPlanSubtitle">Distribuição de horas baseada no gap e peso TRI.</p>
+          <div id="weeklyPlanChart"></div>
+        </div>
+
+        <div class="card">
+          <h3>Evolução entre Simulados</h3>
+          <p class="muted">Acompanhe sua curva de evolução ao longo dos meses.</p>
+          <div id="evolutionChart"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 18px;">
+        <h3>Matriz das 4 Ondas de Estudo</h3>
+        <div class="waves-grid" id="wavesGrid"></div>
+      </div>
+
+      <div class="card" style="margin-top: 18px;">
+        <h3>Ritmo e Gestão de Tempo</h3>
+        <div id="timingReport" style="overflow-x:auto;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Navegação Inferior Nativa (Mobile) -->
+  <nav class="bottom-nav mobile-only" role="tablist">
+    <button class="bnav-btn active" data-tab="setup"><span class="bnav-ico">🏠</span><span>Início</span></button>
+    <button class="bnav-btn" data-tab="exam"><span class="bnav-ico">⏱</span><span>Prova</span></button>
+    <button class="bnav-btn" data-tab="essay"><span class="bnav-ico">✍</span><span>Redação</span></button>
+    <button class="bnav-btn" data-tab="review"><span class="bnav-ico">✓</span><span>Erros</span></button>
+    <button class="bnav-btn" data-tab="dashboard"><span class="bnav-ico">📊</span><span>Diagnóstico</span></button>
+  </nav>
+
+  <script src="data.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
