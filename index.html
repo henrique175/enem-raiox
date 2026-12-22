@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://enem.dev https://*.enem.dev; connect-src 'self' https://api.enem.dev; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -107,10 +107,14 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="selectEdition">Gabarito Oficial</label>
+              <label for="selectEdition">Prova / Caderno Oficial</label>
               <select id="selectEdition">
-                <option value="enem2024_azul">ENEM 2024 — Caderno Azul</option>
-                <option value="custom">Outra Edição (Importar)</option>
+                <option value="api_2023">ENEM 2023 — Prova Completa na Tela (Offline)</option>
+                <option value="api_2022">ENEM 2022 — Prova Completa na Tela (Offline)</option>
+                <option value="api_2021">ENEM 2021 — Prova Completa na Tela (Offline)</option>
+                <option value="api_2020">ENEM 2020 — Prova Completa na Tela (Offline)</option>
+                <option value="enem2024_azul">ENEM 2024 Azul — Cartão-Resposta (para PDF)</option>
+                <option value="custom">Outra Edição (Importar Gabarito)</option>
               </select>
             </div>
           </div>
@@ -153,7 +157,7 @@
           </div>
 
           <div class="form-group">
-            <label>Nota Alvo (TRI / Redação)</label>
+            <label>Meta de Pontuação por Área (Estimativa / Redação)</label>
             <div class="targets-grid">
               <div class="target-item"><span>Linguagens</span><input type="number" id="targetLC" min="400" max="800" step="10" value="680" /></div>
               <div class="target-item"><span>Humanas</span><input type="number" id="targetCH" min="400" max="860" step="10" value="720" /></div>
@@ -199,7 +203,9 @@
         ⏱ <strong>Tempo regulamentar encerrado!</strong> Questões marcadas agora recebem automaticamente a tag <strong>Tempo Extra (TMP)</strong>.
       </div>
 
-      <!-- Modo Foco (1 Questão por Vez — Ergonômico para Celular) -->
+      <div class="info-box" id="bankLoadBanner" hidden style="margin-bottom: 14px;"></div>
+
+      <!-- Modo Foco (1 Questão por Vez — Questão Completa na Tela) -->
       <div id="focusContainer" class="focus-wrap" hidden></div>
 
       <!-- Modo Lista -->
@@ -300,7 +306,8 @@
 
       <div class="kpi-grid" id="dashboardKpis"></div>
 
-      <h3 class="section-title">Nível por Área (Acertos Reais vs. TRI)</h3>
+      <h3 class="section-title">Nível por Área (Acertos Reais vs. Estimativa Histórica INEP)</h3>
+      <p class="muted" style="margin-top:-6px;">* Estimativa baseada na faixa histórica de acertos do INEP (2024–2025), ajustada para anuladas. Serve como ordem de grandeza e não substitui o cálculo oficial da TRI por item.</p>
       <div class="areas-grid" id="dashboardAreas"></div>
 
       <div class="grid-2" style="margin-top: 18px;">
@@ -342,6 +349,31 @@
       </div>
     </section>
   </main>
+
+  <!-- Modal de Backup Seguro -->
+  <div class="modal-backdrop" id="backupModal" hidden>
+    <div class="modal-box">
+      <div class="card-header-row">
+        <h3 style="margin:0;">🔒 Exportar Backup dos Dados</h3>
+        <button class="btn btn-ghost btn-sm" id="btnCloseBackupModal">✕</button>
+      </div>
+      <p class="muted">Escolha o formato do backup. No modo criptografado (AES-256-GCM / PBKDF2 250k), o arquivo só pode ser aberto com a sua senha.</p>
+      <div class="form-group">
+        <label for="backupPasswordInput">Senha para criptografia (mín. 6 caracteres)</label>
+        <input type="password" id="backupPasswordInput" placeholder="Digite uma senha forte..." autocomplete="new-password" />
+      </div>
+      <div class="form-group">
+        <label for="backupPasswordConfirm">Confirmar senha</label>
+        <input type="password" id="backupPasswordConfirm" placeholder="Repita a senha..." autocomplete="new-password" />
+      </div>
+      <p class="muted" id="backupModalError" style="color:var(--danger);margin-bottom:10px;" hidden></p>
+      <div class="btn-row" style="flex-direction:column;align-items:stretch;">
+        <button class="btn btn-primary" id="btnConfirmEncryptedBackup">🔒 Exportar Criptografado (AES-256)</button>
+        <button class="btn btn-ghost" id="btnConfirmPlainBackup">📄 Exportar JSON sem senha (texto puro)</button>
+        <button class="btn btn-danger-ghost btn-sm" id="btnCancelBackupModal">Cancelar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Navegação Inferior Nativa (Mobile) -->
   <nav class="bottom-nav mobile-only" role="tablist">

@@ -1,5 +1,5 @@
-// Service Worker v2.1 — Network-First para código (sempre atualizado quando online) + Cache-First offline
-const CACHE_NAME = "enem-raiox-v2.1";
+// Service Worker v3.0 — Network-First para arquivos do app + Cache offline das imagens das questões
+const CACHE_NAME = "enem-raiox-v3.0";
 const ASSETS = [
   "./",
   "./index.html",
@@ -31,7 +31,6 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first com fallback imediato para o cache offline
   event.respondWith(
     fetch(event.request)
       .then(res => {

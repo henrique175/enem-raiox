@@ -8,7 +8,22 @@
   let deferredInstallPrompt = null;
   let wakeLockSentinel = null;
 
-  function createSimulation(title = "Diagnóstico #1 — ENEM 2024 Azul") {
+  // Cache em memória dos bancos de questões baixados: { api_2023: { year, byKey: { "1_ingles": q, "6": q, ... } } }
+  const loadedBanks = {};
+  const loadingBanks = {};
+
+  const API_EDITIONS = {
+    api_2023: { year: 2023, name: "ENEM 2023 — Prova Completa na Tela", essayTheme: "Desafios para o enfrentamento da invisibilidade do trabalho de cuidado realizado pela mulher no Brasil" },
+    api_2022: { year: 2022, name: "ENEM 2022 — Prova Completa na Tela", essayTheme: "Desafios para a valorização de comunidades e povos tradicionais no Brasil" },
+    api_2021: { year: 2021, name: "ENEM 2021 — Prova Completa na Tela", essayTheme: "Invisibilidade e registro civil: garantia de acesso à cidadania no Brasil" },
+    api_2020: { year: 2020, name: "ENEM 2020 — Prova Completa na Tela", essayTheme: "O estigma associado às doenças mentais na sociedade brasileira" }
+  };
+
+  function isApiEdition(editionId) {
+    return Boolean(API_EDITIONS[editionId]);
+  }
+
+  function createSimulation(title = "Diagnóstico #1 — ENEM 2023 Completo") {
     return {
       id: "sim_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       title,
@@ -17,7 +32,7 @@
       config: {
         mode: "modular",
         language: "ingles",
-        editionId: "enem2024_azul",
+        editionId: "api_2023",
         customEditionName: "",
         customAnswers: {},
         targetCourse: "",
@@ -28,10 +43,10 @@
       focusQ: 1,
       timers: {},
       checkpoints: {},
-      responses: {}, // qNum: { ans, conf, extraTime, flagged }
-      reviews: {},   // qNum: { cause, diff, topic, note }
+      responses: {},
+      reviews: {},
       essay: {
-        theme: D.editions.enem2024_azul.essayTheme,
+        theme: API_EDITIONS.api_2023.essayTheme,
         notes: "",
         scores: { C1: 0, C2: 0, C3: 0, C4: 0 },
         c5: { agente: false, acao: false, meio: false, efeito: false, detalhamento: false },
@@ -45,7 +60,7 @@
     return {
       theme: "dark",
       soundOn: true,
-      viewMode: window.innerWidth <= 768 ? "focus" : "list",
+      viewMode: "focus", // Modo Foco (1 questão por vez) como padrão para exibir a questão completa
       activeTab: "setup",
       activeSimId: first.id,
       simulations: [first]
@@ -69,6 +84,105 @@
       await DB.save(root);
       if (ind) ind.textContent = "✓ Salvo";
     }, 180);
+  }
+
+  // ==================== CARREGADOR OFICIAL DE QUESTÕES (API.ENEM.DEV + INDEXEDDB) ====================
+  async function ensureQuestionBank(editionId, onProgress) {
+    if (!isApiEdition(editionId)) return null;
+    if (loadedBanks[editionId]) return loadedBanks[editionId];
+
+    // 1. Tenta carregar do cache offline local (IndexedDB)
+    const cached = await DB.loadQuestionBank(editionId);
+    if (cached && cached.byKey && Object.keys(cached.byKey).length >= 170) {
+      loadedBanks[editionId] = cached;
+      return cached;
+    }
+
+    if (loadingBanks[editionId]) return loadingBanks[editionId];
+
+    const year = API_EDITIONS[editionId].year;
+    loadingBanks[editionId] = (async () => {
+      const byKey = {};
+      let offset = 0;
+      const limit = 50;
+      let total = 185;
+      let hasMore = true;
+
+      while (hasMore && offset < 250) {
+        if (onProgress) onProgress(`Baixando ENEM ${year} para uso offline (${Math.min(offset, total)}/${total})...`);
+        const res = await fetch(`https://api.enem.dev/v1/exams/${year}/questions?limit=${limit}&offset=${offset}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        total = data.metadata?.total || total;
+        const qs = data.questions || [];
+        qs.forEach(q => {
+          const idx = Number(q.index);
+          if (!idx) return;
+          const cleanQ = {
+            index: idx,
+            title: q.title || `Questão ${idx} — ENEM ${year}`,
+            discipline: q.discipline || "",
+            language: q.language || null,
+            context: q.context || "",
+            files: Array.isArray(q.files) ? q.files : [],
+            alternativesIntroduction: q.alternativesIntroduction || "",
+            correctAlternative: q.correctAlternative || "ANULADA",
+            alternatives: Array.isArray(q.alternatives)
+              ? q.alternatives.map(a => ({ letter: a.letter, text: a.text || "", file: a.file || null }))
+              : []
+          };
+          if (idx >= 1 && idx <= 5 && cleanQ.language) {
+            byKey[`${idx}_${cleanQ.language}`] = cleanQ;
+          } else {
+            byKey[String(idx)] = cleanQ;
+          }
+        });
+        hasMore = Boolean(data.metadata?.hasMore) && qs.length > 0;
+        offset += limit;
+      }
+
+      const bankObj = { editionId, year, fetchedAt: new Date().toISOString(), byKey };
+      loadedBanks[editionId] = bankObj;
+      await DB.saveQuestionBank(editionId, bankObj);
+      delete loadingBanks[editionId];
+      return bankObj;
+    })().catch(err => {
+      delete loadingBanks[editionId];
+      throw err;
+    });
+
+    return loadingBanks[editionId];
+  }
+
+  function getQuestionData(qNum, targetSim = sim()) {
+    const edId = targetSim.config.editionId;
+    if (!isApiEdition(edId)) return null;
+    const bank = loadedBanks[edId];
+    if (!bank) return null;
+    if (qNum >= 1 && qNum <= 5) {
+      return bank.byKey[`${qNum}_${targetSim.config.language}`] || bank.byKey[String(qNum)] || null;
+    }
+    return bank.byKey[String(qNum)] || null;
+  }
+
+  // Renderizador Markdown 100% seguro contra XSS (escapa HTML primeiro)
+  function renderSafeMarkdown(text) {
+    if (!text) return "";
+    let safe = escapeHtml(text);
+    // Imagens Markdown ![alt](https://...) — apenas domínio enem.dev e ignora broken-image.svg
+    safe = safe.replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, (_, alt, url) => {
+      if (url.includes("broken-image.svg")) return "";
+      if (!url.startsWith("https://enem.dev/") && !url.startsWith("https://api.enem.dev/")) return "";
+      return `<img src="${url}" alt="${alt || "Imagem da questão"}" loading="lazy" />`;
+    });
+    // Negrito e itálico
+    safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    safe = safe.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    // Parágrafos
+    return safe
+      .split(/\n{2,}/)
+      .map(p => `<p>${p.replace(/\n/g, "<br/>")}</p>`)
+      .join("");
   }
 
   // ==================== PWA & SERVICE WORKER ====================
@@ -95,7 +209,6 @@
       });
     }
 
-    // Dica para iOS Safari (não dispara beforeinstallprompt)
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
     if (isIos && !isStandalone) {
@@ -148,10 +261,15 @@
   }
 
   function getOfficialAnswer(qNum, targetSim = sim()) {
-    if (targetSim.config.editionId === "custom") {
+    const edId = targetSim.config.editionId;
+    if (isApiEdition(edId)) {
+      const qData = getQuestionData(qNum, targetSim);
+      return qData ? qData.correctAlternative : null;
+    }
+    if (edId === "custom") {
       return targetSim.config.customAnswers[qNum] || null;
     }
-    const ed = D.editions[targetSim.config.editionId] || D.editions.enem2024_azul;
+    const ed = D.editions[edId] || D.editions.enem2024_azul;
     if (qNum >= 1 && qNum <= 5) {
       return ed.languages[targetSim.config.language]?.[qNum] || null;
     }
@@ -305,7 +423,6 @@
     const s = sim();
     document.getElementById("activeSimLabel").textContent = s.title;
 
-    // Lista de simulados salvos
     const simsEl = document.getElementById("simsList");
     simsEl.innerHTML = root.simulations.map(item => {
       const sum = getSimQuickSummary(item);
@@ -327,10 +444,13 @@
     }).join("");
 
     simsEl.querySelectorAll(".sim-item").forEach(card => {
-      card.addEventListener("click", e => {
+      card.addEventListener("click", async e => {
         if (e.target.closest(".btn-del-sim")) return;
         root.activeSimId = card.dataset.sim;
         scheduleSave();
+        if (isApiEdition(sim().config.editionId)) {
+          await DB.loadQuestionBank(sim().config.editionId).then(b => { if (b) loadedBanks[sim().config.editionId] = b; });
+        }
         renderSetupTab();
         tickTimers();
       });
@@ -359,15 +479,56 @@
     document.getElementById("targetMT").value = s.config.targets.MT;
     document.getElementById("targetRED").value = s.config.targets.RED;
 
-    const isCustom = s.config.editionId === "custom";
-    document.getElementById("editionInfoBox").hidden = isCustom;
+    const edId = s.config.editionId;
+    const isCustom = edId === "custom";
+    const infoBox = document.getElementById("editionInfoBox");
     document.getElementById("customKeyBox").hidden = !isCustom;
+    infoBox.hidden = isCustom;
+
+    if (isApiEdition(edId)) {
+      const apiEd = API_EDITIONS[edId];
+      const isCached = Boolean(loadedBanks[edId]);
+      infoBox.innerHTML = `
+        <strong>${apiEd.name}</strong><br/>
+        As 180 questões oficiais (enunciado, imagens, comando e alternativas A–E) aparecem <strong>uma a uma dentro do app</strong> e ficam salvas offline no celular.<br/>
+        <div style="margin-top:8px;">
+          ${isCached
+            ? `<span class="badge badge-green">✓ Prova já salva offline neste aparelho</span>`
+            : `<button class="btn btn-primary btn-sm" id="btnPreloadBank">⬇ Baixar Questões Agora (Offline)</button> <span class="muted" id="preloadStatus"></span>`}
+        </div>
+      `;
+      const preloadBtn = document.getElementById("btnPreloadBank");
+      if (preloadBtn) {
+        preloadBtn.addEventListener("click", async () => {
+          preloadBtn.disabled = true;
+          const st = document.getElementById("preloadStatus");
+          try {
+            await ensureQuestionBank(edId, msg => { if (st) st.textContent = msg; });
+            renderSetupTab();
+          } catch {
+            if (st) st.textContent = "Falha ao baixar. Verifique sua conexão e tente novamente.";
+            preloadBtn.disabled = false;
+          }
+        });
+      }
+    } else if (edId === "enem2024_azul") {
+      infoBox.innerHTML = `
+        <strong>ENEM 2024 Regular — Caderno Azul (Modo Cartão-Resposta)</strong><br/>
+        Gabarito oficial de todas as 180 questões carregado (incluindo Q129 anulada). Use junto com o PDF oficial do INEP:
+        <div style="margin-top:8px;">
+          <a href="https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos" target="_blank" rel="noopener" class="link-btn">
+            ↗ Baixar PDF Oficial no Portal do INEP
+          </a>
+        </div>
+      `;
+    }
+
     document.getElementById("customEditionName").value = s.config.customEditionName || "";
     const countCustom = Object.keys(s.config.customAnswers || {}).length;
     document.getElementById("customKeyStatus").textContent = countCustom ? `${countCustom} questões.` : "";
   }
 
-  // ==================== ABA 2: PROVA (MODO FOCO + MODO LISTA) ====================
+  // ==================== ABA 2: PROVA (QUESTÃO COMPLETA + MODO LISTA) ====================
   function setAnswer(q, ans, curSession) {
     const s = sim();
     const curResp = s.responses[q] || {};
@@ -415,19 +576,35 @@
     });
   }
 
-  function renderExamTab() {
+  async function renderExamTab() {
     const s = sim();
+    const edId = s.config.editionId;
+    const bankBanner = document.getElementById("bankLoadBanner");
+
+    // Se for prova completa (API) e ainda não estiver em memória, carrega automaticamente
+    if (isApiEdition(edId) && !loadedBanks[edId]) {
+      bankBanner.hidden = false;
+      bankBanner.textContent = `⏳ Carregando questões oficiais do ${API_EDITIONS[edId].name} para o seu aparelho...`;
+      try {
+        await ensureQuestionBank(edId, msg => { bankBanner.textContent = `⏳ ${msg}`; });
+        bankBanner.hidden = true;
+      } catch {
+        bankBanner.innerHTML = `⚠ Não foi possível baixar as questões agora (sem internet ou API indisponível). Você ainda pode marcar suas respostas no cartão-resposta ou tentar novamente. <button class="btn btn-primary btn-sm" id="btnRetryBank" style="margin-left:8px;">Tentar novamente</button>`;
+        document.getElementById("btnRetryBank")?.addEventListener("click", () => renderExamTab());
+      }
+    } else {
+      bankBanner.hidden = true;
+    }
+
     const sessions = getSessions(s);
     if (!sessions.some(x => x.id === s.activeSessionId)) s.activeSessionId = sessions[0].id;
     const cur = sessions.find(x => x.id === s.activeSessionId);
     ensureTimer(cur.id, cur.minutes);
 
-    // Garante que focusQ esteja dentro da sessão atual
     if (!s.focusQ || s.focusQ < cur.start || s.focusQ > cur.end) {
       s.focusQ = cur.start;
     }
 
-    // Pills de sessão
     const pillsEl = document.getElementById("sessionPills");
     pillsEl.innerHTML = sessions.map(x => {
       let ansCount = 0;
@@ -448,12 +625,10 @@
       });
     });
 
-    // Toggle Modo Foco vs Lista
     document.querySelectorAll("#viewModeToggle .seg-btn").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === root.viewMode);
     });
 
-    // Stats strip
     let answered = 0, cCount = 0, dCount = 0, xCount = 0, flagCount = 0;
     const total = cur.end - cur.start + 1;
     for (let q = cur.start; q <= cur.end; q++) {
@@ -472,7 +647,6 @@
       <div class="stat-chip"><div class="label">⚑ Rev.</div><div class="value">${flagCount}</div></div>
     `;
 
-    // Lista filtrada de números de questões
     const filter = document.getElementById("filterQuestions").value;
     const qList = [];
     for (let q = cur.start; q <= cur.end; q++) {
@@ -509,10 +683,48 @@
     const r = s.responses[q] || {};
     const idx = qList.indexOf(q);
     const area = getAreaForQuestion(q);
+    const qData = getQuestionData(q, s);
 
-    const optsHtml = ["A", "B", "C", "D", "E"].map(letter =>
-      `<button class="focus-opt-btn ${r.ans === letter ? "selected" : ""}" data-ans="${letter}">${letter}</button>`
-    ).join("");
+    // Monta enunciado + comando + alternativas (se tiver questão completa) OU botões compactos A-E
+    let questionBodyHtml = "";
+    if (qData) {
+      const extraFilesHtml = (qData.files || [])
+        .filter(url => url && !url.includes("broken-image.svg") && !(qData.context || "").includes(url))
+        .filter(url => url.startsWith("https://enem.dev/") || url.startsWith("https://api.enem.dev/"))
+        .map(url => `<img src="${url}" alt="Imagem da questão ${q}" loading="lazy" />`)
+        .join("");
+
+      const stemHtml = renderSafeMarkdown(qData.context) + extraFilesHtml;
+      const commandHtml = qData.alternativesIntroduction
+        ? `<div class="q-command">${escapeHtml(qData.alternativesIntroduction)}</div>`
+        : "";
+
+      const altsHtml = (qData.alternatives || []).map(alt => {
+        const imgHtml = alt.file && !alt.file.includes("broken-image.svg") && alt.file.startsWith("https://enem.dev/")
+          ? `<img class="alt-img" src="${alt.file}" alt="Alternativa ${alt.letter}" loading="lazy" />`
+          : "";
+        return `
+          <button class="alt-card ${r.ans === alt.letter ? "selected" : ""}" data-ans="${alt.letter}">
+            <span class="alt-letter">${alt.letter}</span>
+            <div class="alt-body">${escapeHtml(alt.text)}${imgHtml}</div>
+          </button>
+        `;
+      }).join("");
+
+      questionBodyHtml = `
+        ${stemHtml ? `<div class="q-stem">${stemHtml}</div>` : ""}
+        ${commandHtml}
+        <div class="alt-list">${altsHtml}</div>
+      `;
+    } else {
+      const optsHtml = ["A", "B", "C", "D", "E"].map(letter =>
+        `<button class="focus-opt-btn ${r.ans === letter ? "selected" : ""}" data-ans="${letter}">${letter}</button>`
+      ).join("");
+      questionBodyHtml = `
+        <p class="muted" style="margin-bottom:10px;">Modo Cartão-Resposta (use o PDF oficial ao lado). Para ver a questão na tela, escolha <strong>ENEM 2023/2022/2021/2020</strong> na aba Início.</p>
+        <div class="focus-options">${optsHtml}</div>
+      `;
+    }
 
     const confHtml = [
       { id: "C", label: "C • Certeza" },
@@ -524,12 +736,7 @@
 
     const dotsHtml = qList.map(num => {
       const rr = s.responses[num] || {};
-      const cls = [
-        "mini-dot",
-        rr.ans ? "answered" : "",
-        rr.flagged ? "flagged" : "",
-        num === q ? "current" : ""
-      ].join(" ");
+      const cls = ["mini-dot", rr.ans ? "answered" : "", rr.flagged ? "flagged" : "", num === q ? "current" : ""].join(" ");
       return `<button class="${cls}" data-jump="${num}">${num}</button>`;
     }).join("");
 
@@ -537,7 +744,7 @@
       <div class="focus-card">
         <div class="focus-header">
           <div>
-            <div class="focus-qnum">Questão ${q}</div>
+            <div class="focus-qnum">${qData ? escapeHtml(qData.title) : `Questão ${q}`}</div>
             <span class="muted" style="margin:0;color:${area.color}">${area.name} ${r.extraTime ? "• Tempo Extra" : ""}</span>
           </div>
           <button class="btn btn-ghost btn-sm ${r.flagged ? "active-toggle" : ""}" id="btnFocusFlag">
@@ -545,9 +752,9 @@
           </button>
         </div>
 
-        <div class="focus-options">${optsHtml}</div>
+        ${questionBodyHtml}
 
-        <div class="focus-conf-label">Nível de Certeza (detecta Falsos Positivos):</div>
+        <div class="focus-conf-label">Qual seu nível de certeza nesta questão?</div>
         <div class="focus-conf">${confHtml}</div>
 
         <div class="focus-nav">
@@ -559,7 +766,7 @@
       </div>
     `;
 
-    container.querySelectorAll(".focus-opt-btn").forEach(btn => {
+    container.querySelectorAll(".alt-card, .focus-opt-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         setAnswer(q, btn.dataset.ans, cur);
         renderExamTab();
@@ -569,9 +776,9 @@
     container.querySelectorAll(".focus-conf-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         setConfidence(q, btn.dataset.conf);
-        // Se já marcou alternativa e agora marcou confiança, avança suavemente para a próxima
         if (s.responses[q]?.ans && s.responses[q]?.conf && idx < qList.length - 1) {
           s.focusQ = qList[idx + 1];
+          window.scrollTo({ top: 0, behavior: "smooth" });
         }
         renderExamTab();
       });
@@ -582,16 +789,17 @@
       renderExamTab();
     });
     document.getElementById("btnFocusPrev").addEventListener("click", () => {
-      if (idx > 0) { s.focusQ = qList[idx - 1]; scheduleSave(); renderExamTab(); }
+      if (idx > 0) { s.focusQ = qList[idx - 1]; scheduleSave(); renderExamTab(); window.scrollTo({ top: 0, behavior: "smooth" }); }
     });
     document.getElementById("btnFocusNext").addEventListener("click", () => {
-      if (idx < qList.length - 1) { s.focusQ = qList[idx + 1]; scheduleSave(); renderExamTab(); }
+      if (idx < qList.length - 1) { s.focusQ = qList[idx + 1]; scheduleSave(); renderExamTab(); window.scrollTo({ top: 0, behavior: "smooth" }); }
     });
     container.querySelectorAll(".mini-dot").forEach(btn => {
       btn.addEventListener("click", () => {
         s.focusQ = Number(btn.dataset.jump);
         scheduleSave();
         renderExamTab();
+        window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
   }
@@ -612,7 +820,7 @@
       ).join("");
       return `
         <div class="q-row ${r.extraTime ? "extra-time" : ""}">
-          <span class="q-num">Q${String(q).padStart(2, "0")}${r.flagged ? "⚑" : ""}</span>
+          <span class="q-num" style="cursor:pointer;" data-open-focus="${q}" title="Abrir questão">${`Q${String(q).padStart(2, "0")}${r.flagged ? "⚑" : ""}`}</span>
           <div class="q-options">${opts}</div>
           <div class="q-divider"></div>
           <div class="q-conf">${confs}</div>
@@ -620,6 +828,14 @@
       `;
     }).join("");
 
+    container.querySelectorAll("[data-open-focus]").forEach(el => {
+      el.addEventListener("click", () => {
+        s.focusQ = Number(el.dataset.openFocus);
+        root.viewMode = "focus";
+        scheduleSave();
+        renderExamTab();
+      });
+    });
     container.querySelectorAll(".opt-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         setAnswer(Number(btn.dataset.q), btn.dataset.ans, cur);
@@ -694,13 +910,38 @@
     document.getElementById("btnEssayTimerToggle").textContent = et.running ? "⏸ Pausar" : et.elapsedSec > 0 ? "▶ Retomar" : "▶ Iniciar";
   }
 
-  // ==================== ABA 4: CONFERÊNCIA & ERROS ====================
+  // ==================== ABA 4: CONFERÊNCIA & ERROS (BUG 3 CORRIGIDO) ====================
+  function updateReviewSummaryCounters() {
+    const s = sim();
+    const areaFilter = document.getElementById("reviewAreaFilter").value;
+    let totalResp = 0, correctReal = 0, fpoCount = 0, wrongCount = 0, classifiedCount = 0;
+
+    for (let q = 1; q <= 180; q++) {
+      const area = getAreaForQuestion(q);
+      if (areaFilter !== "ALL" && area.id !== areaFilter) continue;
+      const ev = evaluateQuestion(q, s);
+      if (ev.status === "blank") continue;
+      totalResp++;
+      if (ev.status === "correct") correctReal++;
+      if (ev.status === "fpo") fpoCount++;
+      if (ev.status === "alert" || ev.status === "wrong") wrongCount++;
+      const actionable = ev.status === "wrong" || ev.status === "alert" || ev.status === "fpo";
+      if (actionable && s.reviews[q]?.cause) classifiedCount++;
+    }
+
+    document.getElementById("reviewSummaryStrip").innerHTML = `
+      <div class="stat-chip"><div class="label">Resp.</div><div class="value">${totalResp}</div></div>
+      <div class="stat-chip"><div class="label">Reais</div><div class="value" style="color:var(--success)">${correctReal}</div></div>
+      <div class="stat-chip"><div class="label">FPO (X)</div><div class="value" style="color:var(--warning)">${fpoCount}</div></div>
+      <div class="stat-chip"><div class="label">Erros</div><div class="value" style="color:var(--danger)">${wrongCount}</div></div>
+      <div class="stat-chip"><div class="label">Classif.</div><div class="value" id="statClassifiedVal">${classifiedCount}/${wrongCount + fpoCount}</div></div>
+    `;
+  }
+
   function renderReviewTab() {
     const s = sim();
     const areaFilter = document.getElementById("reviewAreaFilter").value;
     const statusFilter = document.getElementById("reviewStatusFilter").value;
-
-    let totalResp = 0, correctReal = 0, fpoCount = 0, wrongCount = 0, classifiedCount = 0;
     const items = [];
 
     for (let q = 1; q <= 180; q++) {
@@ -709,14 +950,7 @@
       const ev = evaluateQuestion(q, s);
       if (ev.status === "blank") continue;
 
-      totalResp++;
-      if (ev.status === "correct") correctReal++;
-      if (ev.status === "fpo") fpoCount++;
-      if (ev.status === "alert" || ev.status === "wrong") wrongCount++;
-
       const actionable = ev.status === "wrong" || ev.status === "alert" || ev.status === "fpo";
-      if (actionable && s.reviews[q]?.cause) classifiedCount++;
-
       if (statusFilter === "actionable" && !actionable) continue;
       if (statusFilter === "wrong" && ev.status !== "wrong" && ev.status !== "alert") continue;
       if (statusFilter === "fpo" && ev.status !== "fpo") continue;
@@ -724,13 +958,16 @@
       items.push({ q, area, ev });
     }
 
-    document.getElementById("reviewSummaryStrip").innerHTML = `
-      <div class="stat-chip"><div class="label">Resp.</div><div class="value">${totalResp}</div></div>
-      <div class="stat-chip"><div class="label">Reais</div><div class="value" style="color:var(--success)">${correctReal}</div></div>
-      <div class="stat-chip"><div class="label">FPO (X)</div><div class="value" style="color:var(--warning)">${fpoCount}</div></div>
-      <div class="stat-chip"><div class="label">Erros</div><div class="value" style="color:var(--danger)">${wrongCount}</div></div>
-      <div class="stat-chip"><div class="label">Classif.</div><div class="value">${classifiedCount}/${wrongCount + fpoCount}</div></div>
-    `;
+    // Pré-preenche causa automática para FPO / TMP antes de contar
+    items.forEach(({ q, ev }) => {
+      const rev = s.reviews[q] || {};
+      if (!rev.cause) {
+        if (ev.status === "fpo") s.reviews[q] = { ...rev, cause: "FPO" };
+        else if ((ev.status === "wrong" || ev.status === "alert") && ev.resp.extraTime) s.reviews[q] = { ...rev, cause: "TMP" };
+      }
+    });
+
+    updateReviewSummaryCounters();
 
     const listEl = document.getElementById("reviewList");
     if (!items.length) {
@@ -742,16 +979,28 @@
 
     listEl.innerHTML = items.map(({ q, area, ev }) => {
       const rev = s.reviews[q] || {};
-      const defaultCause = rev.cause || (ev.status === "fpo" ? "FPO" : ev.resp.extraTime ? "TMP" : "");
-      if (!rev.cause && defaultCause) s.reviews[q] = { ...rev, cause: defaultCause };
+      const qData = getQuestionData(q, s);
+
+      let previewHtml = "";
+      if (qData) {
+        const userAlt = (qData.alternatives || []).find(a => a.letter === ev.resp.ans);
+        const offAlt = (qData.alternatives || []).find(a => a.letter === ev.official);
+        previewHtml = `
+          <div class="review-q-preview">
+            ${qData.alternativesIntroduction ? `<div><strong>Comando:</strong> ${escapeHtml(qData.alternativesIntroduction)}</div>` : ""}
+            ${userAlt && userAlt.text ? `<div style="margin-top:4px;"><strong>Sua (${ev.resp.ans}):</strong> ${escapeHtml(userAlt.text)}</div>` : ""}
+            ${offAlt && offAlt.text && ev.official !== ev.resp.ans ? `<div style="margin-top:4px;color:var(--success);"><strong>Correta (${ev.official}):</strong> ${escapeHtml(offAlt.text)}</div>` : ""}
+          </div>
+        `;
+      }
 
       const causeOpts = [`<option value="">-- Causa Raiz --</option>`].concat(
-        D.errorCauses.map(c => `<option value="${c.id}" ${defaultCause === c.id ? "selected" : ""}>${c.label}</option>`)
+        D.errorCauses.map(c => `<option value="${c.id}" ${rev.cause === c.id ? "selected" : ""}>${c.label}</option>`)
       ).join("");
 
       const diffOpts = `
-        <option value="">-- Dificuldade TRI --</option>
-        <option value="F" ${rev.diff === "F" ? "selected" : ""}>Fácil (Emergência TRI)</option>
+        <option value="">-- Dificuldade Percebida --</option>
+        <option value="F" ${rev.diff === "F" ? "selected" : ""}>Fácil (Prioridade Máxima)</option>
         <option value="M" ${rev.diff === "M" ? "selected" : ""}>Média</option>
         <option value="D" ${rev.diff === "D" ? "selected" : ""}>Difícil</option>
       `;
@@ -773,6 +1022,7 @@
               Sua: <strong>${ev.resp.ans}</strong> (${ev.resp.conf || "-"}) | Oficial: <strong style="color:var(--success)">${ev.official}</strong>
             </div>
           </div>
+          ${previewHtml}
           ${showControls ? `
             <div class="review-controls">
               <select class="rev-cause" data-q="${q}">${causeOpts}</select>
@@ -787,7 +1037,10 @@
 
     scheduleSave();
 
-    listEl.querySelectorAll(".rev-cause").forEach(el => el.addEventListener("change", () => updateReview(el.dataset.q, "cause", el.value)));
+    listEl.querySelectorAll(".rev-cause").forEach(el => el.addEventListener("change", () => {
+      updateReview(el.dataset.q, "cause", el.value);
+      updateReviewSummaryCounters(); // Bug 3 corrigido: atualiza CLASSIF. imediatamente!
+    }));
     listEl.querySelectorAll(".rev-diff").forEach(el => el.addEventListener("change", () => updateReview(el.dataset.q, "diff", el.value)));
     listEl.querySelectorAll(".rev-topic").forEach(el => el.addEventListener("change", () => updateReview(el.dataset.q, "topic", el.value)));
     listEl.querySelectorAll(".rev-note").forEach(el => el.addEventListener("input", () => updateReview(el.dataset.q, "note", el.value)));
@@ -800,11 +1053,13 @@
     scheduleSave();
   }
 
-  // ==================== ABA 5: DIAGNÓSTICO AVANÇADO ====================
+  // ==================== ABA 5: DIAGNÓSTICO (BUGS 1, 2 E ANULADAS CORRIGIDOS) ====================
   function computeAreaStats(targetSim = sim()) {
     return D.areas.map(area => {
-      let answered = 0, rawHits = 0, realHits = 0, fpo = 0, alertWrong = 0, wrong = 0, certTotal = 0, certHits = 0;
+      let answered = 0, rawHits = 0, realHits = 0, fpo = 0, alertWrong = 0, wrong = 0, annulledTotal = 0, certTotal = 0, certHits = 0;
       for (let q = area.start; q <= area.end; q++) {
+        const off = getOfficialAnswer(q, targetSim);
+        if (off === "ANULADA") annulledTotal++;
         const ev = evaluateQuestion(q, targetSim);
         if (ev.status === "blank") continue;
         answered++;
@@ -817,12 +1072,52 @@
         else if (ev.status === "alert") { alertWrong++; wrong++; }
         else if (ev.status === "wrong") { wrong++; }
       }
-      const triReal = D.estimateTRI(area.id, realHits);
-      const level = D.classifyLevel(realHits);
+      const validTotal = Math.max(1, 45 - annulledTotal);
+      // Ajusta proporcionalmente quando há questão anulada na área (ex: 44/44 = 45/45 no teto)
+      const scaledHits = Math.round((realHits / validTotal) * 45);
+      const estScore = D.estimateTRI(area.id, scaledHits);
+      const level = D.classifyLevel(scaledHits);
       const target = targetSim.config.targets[area.id] || 700;
-      const gap = Math.max(0, target - triReal.mid);
-      return { area, answered, rawHits, realHits, fpo, alertWrong, wrong, certTotal, certHits, triReal, level, target, gap };
+      const gap = Math.max(0, target - estScore.mid);
+      return { area, answered, validTotal, annulledTotal, rawHits, realHits, fpo, alertWrong, wrong, certTotal, certHits, estScore, level, target, gap };
     });
+  }
+
+  // Bug 2 corrigido: distribui horas em passos de 0,5h fechando EXATAMENTE em weeklyHours e percentuais em 100%
+  function computeExactWeeklyPlan(items, totalHours) {
+    const totalHalfHours = Math.max(items.length * 2, Math.round(totalHours * 2));
+    const sumW = items.reduce((a, b) => a + b.weight, 0) || 1;
+
+    // 1. Distribuição exata de meias-horas (mínimo 1h = 2 meias-horas por área)
+    const exactHalf = items.map(it => (it.weight / sumW) * totalHalfHours);
+    const allocHalf = exactHalf.map(v => Math.max(2, Math.floor(v)));
+    let diffHalf = totalHalfHours - allocHalf.reduce((a, b) => a + b, 0);
+
+    const remainders = exactHalf.map((v, i) => ({ i, rem: v - Math.floor(v) }));
+    if (diffHalf > 0) {
+      remainders.sort((a, b) => b.rem - a.rem);
+      for (let k = 0; k < diffHalf; k++) allocHalf[remainders[k % remainders.length].i]++;
+    } else if (diffHalf < 0) {
+      remainders.sort((a, b) => a.rem - b.rem);
+      let toCut = -diffHalf;
+      for (let k = 0; k < remainders.length && toCut > 0; k++) {
+        const idx = remainders[k].i;
+        if (allocHalf[idx] > 2) { allocHalf[idx]--; toCut--; }
+      }
+    }
+
+    // 2. Distribuição exata de percentuais fechando em 100%
+    const exactPct = allocHalf.map(h => (h / totalHalfHours) * 100);
+    const allocPct = exactPct.map(v => Math.floor(v));
+    let diffPct = 100 - allocPct.reduce((a, b) => a + b, 0);
+    const pctRem = exactPct.map((v, i) => ({ i, rem: v - Math.floor(v) })).sort((a, b) => b.rem - a.rem);
+    for (let k = 0; k < diffPct; k++) allocPct[pctRem[k % pctRem.length].i]++;
+
+    return items.map((it, i) => ({
+      ...it,
+      hours: allocHalf[i] / 2,
+      pct: allocPct[i]
+    }));
   }
 
   function renderDashboardTab() {
@@ -841,11 +1136,10 @@
     const totalCertHits = stats.reduce((a, b) => a + b.certHits, 0);
     const certAcc = totalCert ? Math.round((totalCertHits / totalCert) * 100) : 0;
 
-    const activeScores = stats.filter(x => x.answered > 0).map(x => x.triReal.mid);
+    const activeScores = stats.filter(x => x.answered > 0).map(x => x.estScore.mid);
     if (essayScore > 0) activeScores.push(essayScore);
     const avgScore = activeScores.length ? Math.round(activeScores.reduce((a, b) => a + b, 0) / activeScores.length) : 0;
 
-    // 1. Diagnóstico Prescritivo Automático
     const causeCounts = { LAC: 0, INT: 0, OPE: 0, TMP: 0, FPO: 0 };
     const topicCounts = {};
     for (let q = 1; q <= 180; q++) {
@@ -861,6 +1155,7 @@
       }
     }
 
+    // Bug 1 corrigido: "Faltam +X pts" em vez de "-X pts"
     const insights = [];
     if (totalAnswered === 0 && essayScore === 0) {
       insights.push("Responda pelo menos um bloco na aba <strong>Prova</strong> para receber seu diagnóstico personalizado.");
@@ -868,7 +1163,11 @@
       const answeredAreas = stats.filter(x => x.answered > 0).sort((a, b) => b.gap - a.gap);
       if (answeredAreas.length) {
         const worst = answeredAreas[0];
-        insights.push(`<strong>Maior prioridade atual: ${worst.area.name}</strong> (${worst.level.name}, gap de <strong>-${worst.gap} pts</strong> para sua meta de ${worst.target}).`);
+        if (worst.gap > 0) {
+          insights.push(`<strong>Maior prioridade atual: ${worst.area.name}</strong> (${worst.level.name} — faltam <strong>+${worst.gap} pts</strong> estimados para sua meta de ${worst.target}).`);
+        } else {
+          insights.push(`<strong>Excelente!</strong> Sua estimativa atual em <strong>${worst.area.name}</strong> já atingiu ou superou sua meta de ${worst.target}.`);
+        }
       }
       if (totalFpo >= 3) {
         insights.push(`<strong>Atenção aos Falsos Positivos:</strong> você acertou <strong>${totalFpo} questões no chute (X)</strong>. Sua pontuação bruta parece maior, mas esses temas precisam entrar na revisão.`);
@@ -889,7 +1188,7 @@
       }
       if (essayScore > 0 && essayScore < (s.config.targets.RED || 900)) {
         const c5Pts = Object.values(s.essay.c5).filter(Boolean).length * 40;
-        if (c5Pts < 200) insights.push(`<strong>Ganho rápido na Redação:</strong> sua C5 está em <strong>${c5Pts}/200</strong>. Completar os 5 elementos da proposta de intervenção é o jeito mais rápido de ganhar +${200 - c5Pts} pontos.`);
+        if (c5Pts < 200) insights.push(`<strong>Ganho rápido na Redação:</strong> sua C5 está em <strong>${c5Pts}/200</strong>. Completar os 5 elementos da proposta de intervenção rende +${200 - c5Pts} pontos diretos.`);
       }
     }
 
@@ -898,12 +1197,11 @@
       <ul class="insight-list">${insights.map(i => `<li>${i}</li>`).join("")}</ul>
     `;
 
-    // 2. KPIs
     document.getElementById("dashboardKpis").innerHTML = `
       <div class="kpi-card">
-        <div class="label">Média Estimada (Real)</div>
+        <div class="label">Média Estimada (Faixa INEP)</div>
         <div class="value" style="color:var(--primary)">${avgScore || "—"}</div>
-        <div class="sub">${s.config.targetCourse ? `Meta: ${escapeHtml(s.config.targetCourse)}` : "TRI real sem chutes"}</div>
+        <div class="sub">${s.config.targetCourse ? `Meta: ${escapeHtml(s.config.targetCourse)}` : "Estimativa sem chutes (X)"}</div>
       </div>
       <div class="kpi-card">
         <div class="label">Acertos Reais</div>
@@ -922,18 +1220,19 @@
       </div>
     `;
 
-    // 3. Cards por Área + Redação
     const areaCards = stats.map(st => {
-      const pct = Math.min(100, Math.round((st.triReal.mid / st.target) * 100));
+      const pct = Math.min(100, Math.round((st.estScore.mid / st.target) * 100));
+      const gapTxt = st.gap > 0 ? `Faltam +${st.gap} pts` : "Meta atingida ✓";
       return `
         <div class="area-card" style="border-top-color:${st.area.color}">
           <div class="card-header-row" style="margin-bottom:4px;">
             <h4>${st.area.short}</h4>
             <span class="badge ${st.answered ? st.level.badgeClass : "badge-gray"}">${st.answered ? st.level.name : "Pendente"}</span>
           </div>
-          <div class="area-score-big">${st.answered ? `${st.triReal.min}–${st.triReal.max}` : "—"}</div>
+          <div class="area-score-big">${st.answered ? `${st.estScore.min}–${st.estScore.max}` : "—"}</div>
           <div class="muted" style="margin-bottom:8px;">
-            Reais: <strong>${st.realHits}/45</strong> (FPO: ${st.fpo}) • Meta: <strong>${st.target}</strong>
+            Reais: <strong>${st.realHits}/${st.validTotal}</strong>${st.annulledTotal ? ` (${st.annulledTotal} anul.)` : ""} • FPO: ${st.fpo}<br/>
+            Meta: <strong>${st.target}</strong> ${st.answered ? `• ${gapTxt}` : ""}
           </div>
           <div class="bar-track" style="margin-bottom:8px;">
             <div class="bar-fill" style="width:${st.answered ? pct : 0}%; background:${st.area.color}"></div>
@@ -957,12 +1256,12 @@
         <div class="bar-track" style="margin-bottom:8px;">
           <div class="bar-fill" style="width:${Math.min(100, Math.round((essayScore / redTarget) * 100))}%; background:#f472b6"></div>
         </div>
-        <small class="muted">${essayScore ? `Meta: ${redTarget} (Gap: -${redGap} pts)` : "Avalie na aba Redação."}</small>
+        <small class="muted">${essayScore ? `Meta: ${redTarget} • ${redGap > 0 ? `Faltam +${redGap} pts` : "Meta atingida ✓"}` : "Avalie na aba Redação."}</small>
       </div>
     `);
     document.getElementById("dashboardAreas").innerHTML = areaCards.join("");
 
-    // 4. Top Assuntos que mais tiraram pontos
+    // Top Assuntos
     const sortedTopics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
     const maxTopic = sortedTopics[0]?.[1] || 1;
     document.getElementById("topTopicsChart").innerHTML = !sortedTopics.length
@@ -974,7 +1273,7 @@
           </div>
         `).join("");
 
-    // 5. Causas de Erro
+    // Causas de Erro
     const totalCauses = Object.values(causeCounts).reduce((a, b) => a + b, 0);
     const maxCause = Math.max(1, ...Object.values(causeCounts));
     document.getElementById("causesChart").innerHTML = !totalCauses
@@ -990,34 +1289,34 @@
           `;
         }).join("");
 
-    // 6. Plano Semanal
-    const weeklyHours = Number(s.config.weeklyHours) || 20;
-    document.getElementById("weeklyPlanSubtitle").textContent = `${weeklyHours}h/semana distribuídas por gap × peso TRI.`;
-    const planItems = stats.map(st => ({
+    // Plano Semanal EXATO (Bug 2 corrigido: soma fecha 100% e horas exatas)
+    const weeklyHours = Math.max(5, Number(s.config.weeklyHours) || 20);
+    const rawPlan = stats.map(st => ({
       name: st.area.short, color: st.area.color,
       weight: (st.answered ? Math.max(30, st.gap) : 80) * st.area.triWeight
     }));
-    planItems.push({ name: "Redação", color: "#f472b6", weight: (essayScore ? Math.max(40, redGap) : 120) * 1.3 });
-    const sumW = planItems.reduce((a, b) => a + b.weight, 0);
-    document.getElementById("weeklyPlanChart").innerHTML = planItems.map(item => {
-      const hrs = Math.max(1, Math.round((item.weight / sumW) * weeklyHours * 2) / 2);
-      const pct = Math.round((hrs / weeklyHours) * 100);
-      return `
-        <div class="bar-row">
-          <div class="bar-row-top"><span><strong>${item.name}</strong></span><span><strong>${hrs}h/sem</strong> (${pct}%)</span></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct * 2.2)}%; background:${item.color}"></div></div>
-        </div>
-      `;
-    }).join("");
+    rawPlan.push({ name: "Redação", color: "#f472b6", weight: (essayScore ? Math.max(40, redGap) : 120) * 1.3 });
 
-    // 7. Evolução entre Simulados
+    const exactPlan = computeExactWeeklyPlan(rawPlan, weeklyHours);
+    const totalAllocHours = exactPlan.reduce((a, b) => a + b.hours, 0);
+    const totalAllocPct = exactPlan.reduce((a, b) => a + b.pct, 0);
+    document.getElementById("weeklyPlanSubtitle").textContent = `${totalAllocHours.toFixed(1).replace(".0", "")}h/semana distribuídas (${totalAllocPct}%) por gap × retorno estimado.`;
+
+    document.getElementById("weeklyPlanChart").innerHTML = exactPlan.map(item => `
+      <div class="bar-row">
+        <div class="bar-row-top"><span><strong>${item.name}</strong></span><span><strong>${item.hours.toFixed(1).replace(".0", "")}h/sem</strong> (${item.pct}%)</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, item.pct * 2.2)}%; background:${item.color}"></div></div>
+      </div>
+    `).join("");
+
+    // Evolução entre Simulados
     const evoEl = document.getElementById("evolutionChart");
     if (root.simulations.length < 2) {
       evoEl.innerHTML = `<div class="empty-state">Quando você criar um 2º simulado (ex.: daqui a 30 dias), sua curva de evolução aparecerá aqui automaticamente.</div>`;
     } else {
       evoEl.innerHTML = root.simulations.map(item => {
         const stList = computeAreaStats(item);
-        const scs = stList.filter(x => x.answered > 0).map(x => x.triReal.mid);
+        const scs = stList.filter(x => x.answered > 0).map(x => x.estScore.mid);
         const red = getEssayTotal(item);
         if (red > 0) scs.push(red);
         const avg = scs.length ? Math.round(scs.reduce((a, b) => a + b, 0) / scs.length) : 0;
@@ -1031,7 +1330,7 @@
       }).join("");
     }
 
-    // 8. 4 Ondas
+    // 4 Ondas
     const waves = { w1: [], w2: [], w3: [], w4: [] };
     for (let q = 1; q <= 180; q++) {
       const ev = evaluateQuestion(q, s);
@@ -1044,7 +1343,7 @@
       else waves.w3.push(label);
     }
     const waveDefs = [
-      { key: "w1", title: "Onda 1 — Urgência TRI (Fáceis)", badge: "badge-red" },
+      { key: "w1", title: "Onda 1 — Urgência (Fáceis)", badge: "badge-red" },
       { key: "w2", title: "Onda 2 — Ganho Rápido (INT/OPE)", badge: "badge-amber" },
       { key: "w3", title: "Onda 3 — Construção (LAC/FPO)", badge: "badge-blue" },
       { key: "w4", title: "Onda 4 — Teto (Difíceis)", badge: "badge-green" }
@@ -1061,7 +1360,7 @@
       `;
     }).join("");
 
-    // 9. Ritmo / Tempo
+    // Ritmo / Tempo
     const sessions = getSessions(s);
     const rows = sessions.map(sess => {
       const t = s.timers[sess.id];
@@ -1081,18 +1380,32 @@
     `;
   }
 
-  // ==================== EXPORTAÇÃO & PARSER ====================
+  // ==================== EXPORTAÇÃO & MODAL DE BACKUP SEGURO (BUG 4 CORRIGIDO) ====================
+  function openBackupModal() {
+    document.getElementById("backupPasswordInput").value = "";
+    document.getElementById("backupPasswordConfirm").value = "";
+    const err = document.getElementById("backupModalError");
+    err.hidden = true;
+    err.textContent = "";
+    document.getElementById("backupModal").hidden = false;
+  }
+
+  function closeBackupModal() {
+    document.getElementById("backupModal").hidden = true;
+  }
+
   function buildMarkdownReport() {
     const s = sim();
     const stats = computeAreaStats(s);
     const lines = [
       `# Diagnóstico ENEM Raio-X — ${s.title}`,
       `Data: ${new Date().toLocaleDateString("pt-BR")} | Carga: ${s.config.weeklyHours}h/sem`,
+      `*Nota: estimativa baseada na faixa histórica de acertos do INEP (2024–2025), não substitui o cálculo oficial da TRI.*`,
       ``,
-      `| Área | Reais | Brutos | FPO | TRI Estimada | Nível |`,
+      `| Área | Reais | Brutos | FPO | Estimativa INEP | Nível |`,
       `| :--- | :---: | :---: | :---: | :---: | :--- |`
     ];
-    stats.forEach(st => lines.push(`| ${st.area.short} | ${st.realHits}/45 | ${st.rawHits}/45 | ${st.fpo} | ${st.triReal.min}–${st.triReal.max} | ${st.level.name} |`));
+    stats.forEach(st => lines.push(`| ${st.area.short} | ${st.realHits}/${st.validTotal} | ${st.rawHits}/${st.validTotal} | ${st.fpo} | ${st.estScore.min}–${st.estScore.max} | ${st.level.name} |`));
     lines.push(`| **Redação** | **${getEssayTotal(s)}/1000** | — | — | ${getEssayTotal(s)} | Meta ${s.config.targets.RED} |`);
     return lines.join("\n");
   }
@@ -1138,25 +1451,40 @@
       scheduleSave();
     });
 
-    document.getElementById("btnExportJson").addEventListener("click", async () => {
-      const usePass = confirm("Deseja proteger este backup com SENHA (Criptografia AES-256)?\n\nOK = Criptografado com senha (mais seguro)\nCancelar = JSON normal");
-      const dateTag = new Date().toISOString().slice(0, 10);
-      if (usePass) {
-        const pwd = prompt("Crie uma senha para proteger o backup (guarde-a bem, não há recuperação):");
-        if (!pwd || pwd.length < 4) {
-          alert("Senha muito curta (mínimo 4 caracteres). Exportação cancelada.");
-          return;
-        }
-        try {
-          const encrypted = await DB.encryptBackup(root, pwd);
-          downloadFile(`enem-raiox-seguro-${dateTag}.json`, JSON.stringify(encrypted, null, 2), "application/json");
-          return;
-        } catch (err) {
-          alert("Falha ao criptografar: " + err.message);
-          return;
-        }
+    // Modal de Backup Seguro (Bug 4 corrigido: nunca exporta sem criptografia se cancelar)
+    document.getElementById("btnExportJson").addEventListener("click", openBackupModal);
+    document.getElementById("btnCloseBackupModal").addEventListener("click", closeBackupModal);
+    document.getElementById("btnCancelBackupModal").addEventListener("click", closeBackupModal);
+
+    document.getElementById("btnConfirmEncryptedBackup").addEventListener("click", async () => {
+      const pwd = document.getElementById("backupPasswordInput").value;
+      const pwd2 = document.getElementById("backupPasswordConfirm").value;
+      const err = document.getElementById("backupModalError");
+      if (!pwd || pwd.length < 6) {
+        err.textContent = "Digite uma senha com pelo menos 6 caracteres.";
+        err.hidden = false;
+        return;
       }
+      if (pwd !== pwd2) {
+        err.textContent = "As duas senhas não coincidem.";
+        err.hidden = false;
+        return;
+      }
+      try {
+        const encrypted = await DB.encryptBackup(root, pwd);
+        const dateTag = new Date().toISOString().slice(0, 10);
+        downloadFile(`enem-raiox-seguro-${dateTag}.json`, JSON.stringify(encrypted, null, 2), "application/json");
+        closeBackupModal();
+      } catch (e) {
+        err.textContent = "Erro ao criptografar: " + e.message;
+        err.hidden = false;
+      }
+    });
+
+    document.getElementById("btnConfirmPlainBackup").addEventListener("click", () => {
+      const dateTag = new Date().toISOString().slice(0, 10);
       downloadFile(`enem-raiox-backup-${dateTag}.json`, JSON.stringify(root, null, 2), "application/json");
+      closeBackupModal();
     });
 
     document.getElementById("inputImportJson").addEventListener("change", e => {
@@ -1202,7 +1530,6 @@
       const title = prompt("Nome do novo simulado:", `Diagnóstico #${n} — ${new Date().toLocaleDateString("pt-BR")}`);
       if (!title) return;
       const newSim = createSimulation(title.trim());
-      // Copia metas do simulado atual para agilizar
       newSim.config.targets = { ...sim().config.targets };
       newSim.config.targetCourse = sim().config.targetCourse;
       newSim.config.weeklyHours = sim().config.weeklyHours;
@@ -1219,7 +1546,20 @@
     });
     document.getElementById("selectMode").addEventListener("change", e => { sim().config.mode = e.target.value; scheduleSave(); });
     document.getElementById("selectLanguage").addEventListener("change", e => { sim().config.language = e.target.value; scheduleSave(); });
-    document.getElementById("selectEdition").addEventListener("change", e => { sim().config.editionId = e.target.value; scheduleSave(); renderSetupTab(); });
+    document.getElementById("selectEdition").addEventListener("change", async e => {
+      const val = e.target.value;
+      sim().config.editionId = val;
+      if (isApiEdition(val)) {
+        sim().essay.theme = API_EDITIONS[val].essayTheme;
+        const cached = await DB.loadQuestionBank(val);
+        if (cached) loadedBanks[val] = cached;
+      } else if (val === "enem2024_azul") {
+        sim().essay.theme = D.editions.enem2024_azul.essayTheme;
+      }
+      scheduleSave();
+      renderSetupTab();
+    });
+
     document.getElementById("btnParseCustomKey").addEventListener("click", () => {
       const parsed = parseCustomKey(document.getElementById("customKeyText").value);
       const cnt = Object.keys(parsed).length;
@@ -1239,7 +1579,6 @@
     document.getElementById("btnGoToExam").addEventListener("click", () => switchTab("exam"));
     document.getElementById("btnFinishSession").addEventListener("click", () => switchTab("review"));
 
-    // Modo Foco vs Lista
     document.querySelectorAll("#viewModeToggle .seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         root.viewMode = btn.dataset.view;
@@ -1249,7 +1588,6 @@
     });
     document.getElementById("filterQuestions").addEventListener("change", renderExamTab);
 
-    // Cronômetro
     document.getElementById("btnTimerToggle").addEventListener("click", () => {
       const s = sim();
       const sessions = getSessions(s);
@@ -1279,7 +1617,6 @@
       scheduleSave();
     });
 
-    // Redação
     document.getElementById("inputEssayTheme").addEventListener("input", e => { sim().essay.theme = e.target.value; scheduleSave(); });
     document.getElementById("inputEssayNotes").addEventListener("input", e => { sim().essay.notes = e.target.value; scheduleSave(); });
     document.getElementById("btnEssayTimerToggle").addEventListener("click", () => {
@@ -1297,11 +1634,9 @@
       tickTimers();
     });
 
-    // Erros
     document.getElementById("reviewAreaFilter").addEventListener("change", renderReviewTab);
     document.getElementById("reviewStatusFilter").addEventListener("change", renderReviewTab);
 
-    // Dashboard
     document.getElementById("btnExportMarkdown").addEventListener("click", () => downloadFile("diagnostico-enem.md", buildMarkdownReport(), "text/markdown"));
     document.getElementById("btnPrintPdf").addEventListener("click", () => window.print());
     document.getElementById("btnShareReport").addEventListener("click", async () => {
@@ -1310,7 +1645,7 @@
         try { await navigator.share({ title: `ENEM Raio-X — ${sim().title}`, text }); return; } catch {}
       }
       await navigator.clipboard?.writeText(text);
-      alert("Resumo copiado para a área de transferência! Cole no WhatsApp ou Bloco de Notas.");
+      alert("Resumo copiado para a área de transferência!");
     });
   }
 
@@ -1347,6 +1682,14 @@
       root = { ...createDefaultRoot(), ...loaded };
       if (!root.simulations || !root.simulations.length) root.simulations = [createSimulation()];
     }
+
+    // Pré-carrega do cache offline se o simulado ativo usar edição completa
+    const activeEd = sim().config.editionId;
+    if (isApiEdition(activeEd)) {
+      const cached = await DB.loadQuestionBank(activeEd);
+      if (cached) loadedBanks[activeEd] = cached;
+    }
+
     bindEvents();
     initUI();
   }
