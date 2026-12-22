@@ -12,18 +12,37 @@
   const loadedBanks = {};
   const loadingBanks = {};
 
-  const API_EDITIONS = {
-    api_2023: { year: 2023, name: "ENEM 2023 — Prova Completa na Tela", essayTheme: "Desafios para o enfrentamento da invisibilidade do trabalho de cuidado realizado pela mulher no Brasil" },
-    api_2022: { year: 2022, name: "ENEM 2022 — Prova Completa na Tela", essayTheme: "Desafios para a valorização de comunidades e povos tradicionais no Brasil" },
-    api_2021: { year: 2021, name: "ENEM 2021 — Prova Completa na Tela", essayTheme: "Invisibilidade e registro civil: garantia de acesso à cidadania no Brasil" },
-    api_2020: { year: 2020, name: "ENEM 2020 — Prova Completa na Tela", essayTheme: "O estigma associado às doenças mentais na sociedade brasileira" }
+  const LOCAL_EDITIONS = {
+    local_2024: {
+      year: 2024,
+      url: "./banks/enem2024.json",
+      name: "ENEM 2024 — Prova Completa na Tela (Embutida Offline)",
+      sourceLabel: "banco local embutido (dataset aberto maritaca-ai/enem — não oficial INEP)",
+      essayTheme: D.editions.enem2024_azul.essayTheme
+    }
   };
+
+  const API_EDITIONS = {
+    api_2023: { year: 2023, name: "ENEM 2023 — Prova Completa (via api.enem.dev)", essayTheme: "Desafios para o enfrentamento da invisibilidade do trabalho de cuidado realizado pela mulher no Brasil" },
+    api_2022: { year: 2022, name: "ENEM 2022 — Prova Completa (via api.enem.dev)", essayTheme: "Desafios para a valorização de comunidades e povos tradicionais no Brasil" },
+    api_2021: { year: 2021, name: "ENEM 2021 — Prova Completa (via api.enem.dev)", essayTheme: "Invisibilidade e registro civil: garantia de acesso à cidadania no Brasil" },
+    api_2020: { year: 2020, name: "ENEM 2020 — Prova Completa (via api.enem.dev)", essayTheme: "O estigma associado às doenças mentais na sociedade brasileira" }
+  };
+
+  function isLocalEdition(editionId) {
+    return Boolean(LOCAL_EDITIONS[editionId]);
+  }
 
   function isApiEdition(editionId) {
     return Boolean(API_EDITIONS[editionId]);
   }
 
-  function createSimulation(title = "Diagnóstico #1 — ENEM 2023 Completo") {
+  function hasQuestionBank(editionId) {
+    return isLocalEdition(editionId) || isApiEdition(editionId);
+  }
+
+  function createSimulation(title = "Diagnóstico #1 — ENEM 2024 Completo", editionId = "local_2024") {
+    const theme = LOCAL_EDITIONS[editionId]?.essayTheme || API_EDITIONS[editionId]?.essayTheme || D.editions.enem2024_azul.essayTheme;
     return {
       id: "sim_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       title,
@@ -32,9 +51,10 @@
       config: {
         mode: "modular",
         language: "ingles",
-        editionId: "api_2023",
+        editionId,
         customEditionName: "",
         customAnswers: {},
+        customBankId: null,
         targetCourse: "",
         weeklyHours: 20,
         targets: { LC: 680, CH: 720, CN: 720, MT: 800, RED: 900 }
@@ -46,7 +66,7 @@
       responses: {},
       reviews: {},
       essay: {
-        theme: API_EDITIONS.api_2023.essayTheme,
+        theme,
         notes: "",
         scores: { C1: 0, C2: 0, C3: 0, C4: 0 },
         c5: { agente: false, acao: false, meio: false, efeito: false, detalhamento: false },
@@ -86,8 +106,24 @@
     }, 180);
   }
 
-  // ==================== CARREGADOR OFICIAL DE QUESTÕES (API.ENEM.DEV + INDEXEDDB) ====================
+  // ==================== CARREGADOR DE QUESTÕES (LOCAL EMBUTIDO + API.ENEM.DEV + CUSTOM) ====================
   async function ensureQuestionBank(editionId, onProgress) {
+    if (isLocalEdition(editionId)) {
+      if (loadedBanks[editionId]) return loadedBanks[editionId];
+      const cached = await DB.loadQuestionBank(editionId);
+      if (cached && cached.byKey && Object.keys(cached.byKey).length >= 170) {
+        loadedBanks[editionId] = cached;
+        return cached;
+      }
+      if (onProgress) onProgress(`Carregando ${LOCAL_EDITIONS[editionId].name}...`);
+      const res = await fetch(LOCAL_EDITIONS[editionId].url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bankObj = await res.json();
+      loadedBanks[editionId] = bankObj;
+      await DB.saveQuestionBank(editionId, bankObj);
+      return bankObj;
+    }
+
     if (!isApiEdition(editionId)) return null;
     if (loadedBanks[editionId]) return loadedBanks[editionId];
 
@@ -109,7 +145,7 @@
       let hasMore = true;
 
       while (hasMore && offset < 250) {
-        if (onProgress) onProgress(`Baixando ENEM ${year} para uso offline (${Math.min(offset, total)}/${total})...`);
+        if (onProgress) onProgress(`Baixando ENEM ${year} via api.enem.dev (${Math.min(offset, total)}/${total})...`);
         const res = await fetch(`https://api.enem.dev/v1/exams/${year}/questions?limit=${limit}&offset=${offset}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -156,9 +192,10 @@
 
   function getQuestionData(qNum, targetSim = sim()) {
     const edId = targetSim.config.editionId;
-    if (!isApiEdition(edId)) return null;
-    const bank = loadedBanks[edId];
-    if (!bank) return null;
+    const bankKey = edId === "custom" ? targetSim.config.customBankId : edId;
+    if (!bankKey) return null;
+    const bank = loadedBanks[bankKey];
+    if (!bank || !bank.byKey) return null;
     if (qNum >= 1 && qNum <= 5) {
       return bank.byKey[`${qNum}_${targetSim.config.language}`] || bank.byKey[String(qNum)] || null;
     }
@@ -169,16 +206,20 @@
   function renderSafeMarkdown(text) {
     if (!text) return "";
     let safe = escapeHtml(text);
-    // Imagens Markdown ![alt](https://...) — apenas domínio enem.dev e ignora broken-image.svg
+    // Imagens Markdown ![alt](https://...) — apenas domínios permitidos na CSP
     safe = safe.replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, (_, alt, url) => {
       if (url.includes("broken-image.svg")) return "";
-      if (!url.startsWith("https://enem.dev/") && !url.startsWith("https://api.enem.dev/")) return "";
+      const allowed = url.startsWith("https://enem.dev/") ||
+        url.startsWith("https://api.enem.dev/") ||
+        url.startsWith("https://raw.githubusercontent.com/");
+      if (!allowed) return "";
       return `<img src="${url}" alt="${alt || "Imagem da questão"}" loading="lazy" />`;
     });
+    // Cabeçalhos simples (## Titulo)
+    safe = safe.replace(/^#{1,3}\s+(.+)$/gm, "<strong>$1</strong>");
     // Negrito e itálico
     safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     safe = safe.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
-    // Parágrafos
     return safe
       .split(/\n{2,}/)
       .map(p => `<p>${p.replace(/\n/g, "<br/>")}</p>`)
@@ -262,9 +303,9 @@
 
   function getOfficialAnswer(qNum, targetSim = sim()) {
     const edId = targetSim.config.editionId;
-    if (isApiEdition(edId)) {
+    if (hasQuestionBank(edId) || (edId === "custom" && targetSim.config.customBankId)) {
       const qData = getQuestionData(qNum, targetSim);
-      return qData ? qData.correctAlternative : null;
+      if (qData) return qData.correctAlternative;
     }
     if (edId === "custom") {
       return targetSim.config.customAnswers[qNum] || null;
@@ -485,16 +526,28 @@
     document.getElementById("customKeyBox").hidden = !isCustom;
     infoBox.hidden = isCustom;
 
-    if (isApiEdition(edId)) {
+    if (isLocalEdition(edId)) {
+      const loc = LOCAL_EDITIONS[edId];
+      const isCached = Boolean(loadedBanks[edId]);
+      infoBox.innerHTML = `
+        <strong>${loc.name}</strong><br/>
+        As 180 questões aparecem <strong>uma a uma dentro do app</strong> sem depender de API externa.<br/>
+        <small class="muted" style="margin:4px 0 0;display:block;">Fonte: ${loc.sourceLabel}. Q1–Q5 disponíveis em Inglês.</small>
+        <div style="margin-top:8px;">
+          ${isCached ? `<span class="badge badge-green">✓ Prova carregada e pronta offline</span>` : `<span class="badge badge-blue">Carregamento instantâneo ao abrir a prova</span>`}
+        </div>
+      `;
+    } else if (isApiEdition(edId)) {
       const apiEd = API_EDITIONS[edId];
       const isCached = Boolean(loadedBanks[edId]);
       infoBox.innerHTML = `
         <strong>${apiEd.name}</strong><br/>
-        As 180 questões oficiais (enunciado, imagens, comando e alternativas A–E) aparecem <strong>uma a uma dentro do app</strong> e ficam salvas offline no celular.<br/>
+        As 180 questões aparecem <strong>uma a uma dentro do app</strong> e ficam salvas offline no celular após o 1º download.<br/>
+        <small class="muted" style="margin:4px 0 0;display:block;">Fonte: API pública comunitária <strong>api.enem.dev</strong> (não oficial INEP).</small>
         <div style="margin-top:8px;">
           ${isCached
             ? `<span class="badge badge-green">✓ Prova já salva offline neste aparelho</span>`
-            : `<button class="btn btn-primary btn-sm" id="btnPreloadBank">⬇ Baixar Questões Agora (Offline)</button> <span class="muted" id="preloadStatus"></span>`}
+            : `<button class="btn btn-primary btn-sm" id="btnPreloadBank">⬇ Baixar via api.enem.dev (Offline)</button> <span class="muted" id="preloadStatus"></span>`}
         </div>
       `;
       const preloadBtn = document.getElementById("btnPreloadBank");
@@ -506,7 +559,7 @@
             await ensureQuestionBank(edId, msg => { if (st) st.textContent = msg; });
             renderSetupTab();
           } catch {
-            if (st) st.textContent = "Falha ao baixar. Verifique sua conexão e tente novamente.";
+            if (st) st.textContent = "Falha ao baixar da api.enem.dev. Verifique sua conexão.";
             preloadBtn.disabled = false;
           }
         });
@@ -581,15 +634,16 @@
     const edId = s.config.editionId;
     const bankBanner = document.getElementById("bankLoadBanner");
 
-    // Se for prova completa (API) e ainda não estiver em memória, carrega automaticamente
-    if (isApiEdition(edId) && !loadedBanks[edId]) {
+    // Se for prova completa (Local ou API) e ainda não estiver em memória, carrega automaticamente
+    if (hasQuestionBank(edId) && !loadedBanks[edId]) {
       bankBanner.hidden = false;
-      bankBanner.textContent = `⏳ Carregando questões oficiais do ${API_EDITIONS[edId].name} para o seu aparelho...`;
+      const srcLabel = isLocalEdition(edId) ? "banco local embutido" : "API comunitária api.enem.dev";
+      bankBanner.textContent = `⏳ Carregando questões (${srcLabel})...`;
       try {
         await ensureQuestionBank(edId, msg => { bankBanner.textContent = `⏳ ${msg}`; });
         bankBanner.hidden = true;
       } catch {
-        bankBanner.innerHTML = `⚠ Não foi possível baixar as questões agora (sem internet ou API indisponível). Você ainda pode marcar suas respostas no cartão-resposta ou tentar novamente. <button class="btn btn-primary btn-sm" id="btnRetryBank" style="margin-left:8px;">Tentar novamente</button>`;
+        bankBanner.innerHTML = `⚠ Não foi possível carregar as questões agora (${srcLabel}). Você ainda pode usar o cartão-resposta ou tentar novamente. <button class="btn btn-primary btn-sm" id="btnRetryBank" style="margin-left:8px;">Tentar novamente</button>`;
         document.getElementById("btnRetryBank")?.addEventListener("click", () => renderExamTab());
       }
     } else {
@@ -1136,6 +1190,16 @@
     const totalCertHits = stats.reduce((a, b) => a + b.certHits, 0);
     const certAcc = totalCert ? Math.round((totalCertHits / totalCert) * 100) : 0;
 
+    // Aviso de Amostra Insuficiente
+    const sampleBanner = document.getElementById("sampleWarningBanner");
+    const partialAreas = stats.filter(x => x.answered > 0 && x.answered < 15);
+    if (totalAnswered > 0 && (totalAnswered < 30 || partialAreas.length > 0)) {
+      sampleBanner.hidden = false;
+      sampleBanner.innerHTML = `⚠ <strong>Amostra insuficiente (${totalAnswered}/180 respondidas):</strong> os números abaixo são apenas <strong>parciais</strong>. Responda pelo menos <strong>15 questões por área</strong> (ideal: 45) para um diagnóstico confiável.`;
+    } else {
+      sampleBanner.hidden = true;
+    }
+
     const activeScores = stats.filter(x => x.answered > 0).map(x => x.estScore.mid);
     if (essayScore > 0) activeScores.push(essayScore);
     const avgScore = activeScores.length ? Math.round(activeScores.reduce((a, b) => a + b, 0) / activeScores.length) : 0;
@@ -1223,11 +1287,14 @@
     const areaCards = stats.map(st => {
       const pct = Math.min(100, Math.round((st.estScore.mid / st.target) * 100));
       const gapTxt = st.gap > 0 ? `Faltam +${st.gap} pts` : "Meta atingida ✓";
+      const isPartial = st.answered > 0 && st.answered < 15;
+      const badgeCls = !st.answered ? "badge-gray" : isPartial ? "badge-amber" : st.level.badgeClass;
+      const badgeTxt = !st.answered ? "Pendente" : isPartial ? `Amostra parcial (${st.answered}/${st.validTotal})` : st.level.name;
       return `
         <div class="area-card" style="border-top-color:${st.area.color}">
           <div class="card-header-row" style="margin-bottom:4px;">
             <h4>${st.area.short}</h4>
-            <span class="badge ${st.answered ? st.level.badgeClass : "badge-gray"}">${st.answered ? st.level.name : "Pendente"}</span>
+            <span class="badge ${badgeCls}">${badgeTxt}</span>
           </div>
           <div class="area-score-big">${st.answered ? `${st.estScore.min}–${st.estScore.max}` : "—"}</div>
           <div class="muted" style="margin-bottom:8px;">
@@ -1547,17 +1614,97 @@
     document.getElementById("selectMode").addEventListener("change", e => { sim().config.mode = e.target.value; scheduleSave(); });
     document.getElementById("selectLanguage").addEventListener("change", e => { sim().config.language = e.target.value; scheduleSave(); });
     document.getElementById("selectEdition").addEventListener("change", async e => {
-      const val = e.target.value;
-      sim().config.editionId = val;
-      if (isApiEdition(val)) {
-        sim().essay.theme = API_EDITIONS[val].essayTheme;
-        const cached = await DB.loadQuestionBank(val);
-        if (cached) loadedBanks[val] = cached;
-      } else if (val === "enem2024_azul") {
-        sim().essay.theme = D.editions.enem2024_azul.essayTheme;
+      const newVal = e.target.value;
+      const prevVal = sim().config.editionId;
+      const answeredCount = Object.values(sim().responses).filter(r => r && r.ans).length;
+
+      // Proteção: não reaproveitar respostas marcadas silenciosamente em outra prova
+      if (answeredCount > 0 && newVal !== prevVal) {
+        const createNew = confirm(
+          `Este simulado já tem ${answeredCount} resposta(s) marcada(s).\n\n` +
+          `Trocar a prova alteraria o gabarito usado para corrigir essas respostas.\n\n` +
+          `OK = Criar um NOVO simulado limpo com esta prova (recomendado)\n` +
+          `Cancelar = Manter a prova atual sem alterar nada`
+        );
+        if (!createNew) {
+          e.target.value = prevVal;
+          return;
+        }
+        const n = root.simulations.length + 1;
+        const edName = LOCAL_EDITIONS[newVal]?.name || API_EDITIONS[newVal]?.name || (newVal === "enem2024_azul" ? "ENEM 2024 Azul" : "Nova Prova");
+        const newSim = createSimulation(`Diagnóstico #${n} — ${edName.split("—")[0].trim()}`, newVal);
+        newSim.config.targets = { ...sim().config.targets };
+        newSim.config.targetCourse = sim().config.targetCourse;
+        newSim.config.weeklyHours = sim().config.weeklyHours;
+        root.simulations.push(newSim);
+        root.activeSimId = newSim.id;
+      } else {
+        sim().config.editionId = newVal;
+        if (isLocalEdition(newVal)) sim().essay.theme = LOCAL_EDITIONS[newVal].essayTheme;
+        else if (isApiEdition(newVal)) sim().essay.theme = API_EDITIONS[newVal].essayTheme;
+        else if (newVal === "enem2024_azul") sim().essay.theme = D.editions.enem2024_azul.essayTheme;
+      }
+
+      if (hasQuestionBank(newVal)) {
+        const cached = await DB.loadQuestionBank(newVal);
+        if (cached) loadedBanks[newVal] = cached;
       }
       scheduleSave();
       renderSetupTab();
+    });
+
+    // Importar Caderno Completo de Questões (.json) para agregar provas novas (2025/2026+)
+    document.getElementById("inputImportBankJson").addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) {
+        alert("Arquivo muito grande (limite 15MB).");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = DB.sanitizeObject(JSON.parse(reader.result));
+          let byKey = parsed?.byKey || null;
+          // Também aceita array simples de questões [{ index, context, alternatives, correctAlternative }]
+          if (!byKey && Array.isArray(parsed?.questions || parsed)) {
+            const arr = parsed.questions || parsed;
+            byKey = {};
+            arr.forEach((q, i) => {
+              const idx = Number(q.index) || (i + 1);
+              byKey[String(idx)] = {
+                index: idx,
+                title: q.title || `Questão ${idx}`,
+                context: q.context || q.question || "",
+                files: Array.isArray(q.files) ? q.files : [],
+                alternativesIntroduction: q.alternativesIntroduction || "",
+                correctAlternative: (q.correctAlternative || q.label || "ANULADA").toUpperCase(),
+                alternatives: Array.isArray(q.alternatives) ? q.alternatives.map((a, ai) =>
+                  typeof a === "string" ? { letter: ["A","B","C","D","E"][ai], text: a, file: null } : { letter: a.letter, text: a.text || "", file: a.file || null }
+                ) : []
+              };
+            });
+          }
+          const totalQ = byKey ? Object.keys(byKey).length : 0;
+          if (!totalQ) {
+            alert("Formato de caderno JSON não reconhecido.");
+            return;
+          }
+          const bankId = "custom_bank_" + sim().id;
+          const bankObj = { editionId: bankId, name: file.name.replace(/\.json$/i, ""), byKey };
+          loadedBanks[bankId] = bankObj;
+          await DB.saveQuestionBank(bankId, bankObj);
+          sim().config.editionId = "custom";
+          sim().config.customBankId = bankId;
+          sim().config.customEditionName = bankObj.name;
+          scheduleSave();
+          document.getElementById("customBankStatus").textContent = `✓ ${totalQ} questões importadas!`;
+          renderSetupTab();
+        } catch {
+          alert("Arquivo JSON inválido.");
+        }
+      };
+      reader.readAsText(file);
     });
 
     document.getElementById("btnParseCustomKey").addEventListener("click", () => {
@@ -1683,11 +1830,12 @@
       if (!root.simulations || !root.simulations.length) root.simulations = [createSimulation()];
     }
 
-    // Pré-carrega do cache offline se o simulado ativo usar edição completa
+    // Pré-carrega do cache offline se o simulado ativo usar edição completa ou banco custom
     const activeEd = sim().config.editionId;
-    if (isApiEdition(activeEd)) {
-      const cached = await DB.loadQuestionBank(activeEd);
-      if (cached) loadedBanks[activeEd] = cached;
+    const bankKeyToLoad = activeEd === "custom" ? sim().config.customBankId : (hasQuestionBank(activeEd) ? activeEd : null);
+    if (bankKeyToLoad) {
+      const cached = await DB.loadQuestionBank(bankKeyToLoad);
+      if (cached) loadedBanks[bankKeyToLoad] = cached;
     }
 
     bindEvents();

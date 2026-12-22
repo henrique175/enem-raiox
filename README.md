@@ -1,9 +1,11 @@
-# ENEM Raio-X — Simulado Diagnóstico & Plano de Estudos (PWA)
+# ENEM Raio-X (v3.1) — Simulado Diagnóstico & Plano de Estudos (PWA)
 
-Aplicativo web instalável (PWA) mobile-first para aplicar simulados diagnósticos oficiais do ENEM, responder questão por questão dentro do próprio app, detectar falsos positivos, classificar causas de erro e gerar um plano de estudos priorizado.
+Aplicativo web instalável (PWA) mobile-first para aplicar simulados diagnósticos do ENEM, responder questão por questão dentro do próprio app, detectar falsos positivos, classificar causas de erro e gerar um plano de estudos priorizado.
 
 ## Funcionalidades principais
-- **Questões oficiais dentro do aplicativo:** carrega provas oficiais do ENEM (2023, 2022, 2021, 2020) via API aberta `api.enem.dev` com enunciado, imagens, comando e alternativas A–E clicáveis — salvas em cache local (IndexedDB) para uso **100% offline** após o download inicial.
+- **ENEM 2024 completo embutido offline (`./banks/enem2024.json`):** 180 questões estruturadas (via dataset aberto `maritaca-ai/enem`, não oficial INEP) já incluídas no próprio app — carregamento instantâneo sem depender de API externa.
+- **Edições adicionais (2020–2023) & Importador de Provas Novas (`.json`):** suporte às provas 2020–2023 via API pública comunitária `api.enem.dev` (não oficial INEP, salvas em cache local após download) + importador de cadernos `.json` para agregar provas futuras (2025/2026+).
+- **Aviso de amostra insuficiente & proteção contra troca de prova:** alerta quando há poucas questões respondidas (`< 30` no total ou `< 15` na área) e protege contra reaproveitamento silencioso de respostas ao trocar de edição.
 - **Modo Cartão-Resposta:** suporte nativo ao **ENEM 2024 Regular (Caderno Azul — gabarito oficial INEP)** e importação de gabarito de qualquer outra edição para quem resolve em PDF/papel.
 - **Marcação de Certeza (`C / D / X`):** detecta **Falsos Positivos** (acertos no chute `X`) e **Alertas de Falsa Confiança** (erros marcados com Certeza `C`).
 - **Cronômetro oficial resistente a bloqueio de tela:** registra checkpoints a cada 15 questões, suporta Wake Lock (tela ligada) e etiqueta respostas após o tempo como **Tempo Extra (`TMP`)**.

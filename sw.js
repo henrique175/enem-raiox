@@ -1,5 +1,5 @@
-// Service Worker v3.0 — Network-First para arquivos do app + Cache offline das imagens das questões
-const CACHE_NAME = "enem-raiox-v3.0";
+// Service Worker v3.1 — Inclui cache offline nativo do ENEM 2024 completo (./banks/enem2024.json)
+const CACHE_NAME = "enem-raiox-v3.1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "./data.js",
   "./db.js",
   "./app.js",
+  "./banks/enem2024.json",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
