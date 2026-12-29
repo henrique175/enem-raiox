@@ -576,6 +576,23 @@ body.light .srs-btn-again { color: #b91c1c; }
   padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
 }
 
+.planner-strip {
+  display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+  padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+}
+.planner-strip strong { color: var(--text); }
+.diag-compact-list { display: grid; gap: 6px; font-size: 13.5px; }
+.diag-compact-list > div {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 6px 10px; border-radius: 8px; background: var(--surface-2);
+}
+.diag-compact-list span { min-width: 92px; color: var(--muted); font-size: 12.5px; }
+details.clean-fold summary { cursor: pointer; font-size: 13.5px; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+details.clean-fold summary::-webkit-details-marker { display: none; }
+details.clean-fold summary::after { content: "▾"; color: var(--muted); font-size: 13px; }
+details.clean-fold[open] summary::after { content: "▴"; }
+
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: grid !important; }
