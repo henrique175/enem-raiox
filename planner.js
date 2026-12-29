@@ -1,84 +1,84 @@
-// ==================== ENEM RAIO-X v4.2 — PLANEJADOR MED (LIMPO & COMPLETO) ====================
+// ==================== ENEM RAIO-X v4.3 — PLANEJADOR MED (AULAS VERIFICADAS + PRÉ-TESTE 5Q) ====================
 window.ENEM_PLANNER = (() => {
   const MAX_DAILY_REVIEWS = 8;
   const BLOCK_SECONDS = 60 * 60;
 
   const AREA_META = {
-    MT:  { name: "Matemática", color: "#f59e0b", short: "MT" },
-    CN:  { name: "Natureza", color: "#10b981", short: "CN" },
-    FIS: { name: "Física", color: "#10b981", short: "Fís" },
-    QUI: { name: "Química", color: "#14b8a6", short: "Quím" },
-    BIO: { name: "Biologia", color: "#22c55e", short: "Bio" },
-    RED: { name: "Redação", color: "#ec4899", short: "RED" },
-    LC:  { name: "Linguagens", color: "#3b82f6", short: "LC" },
-    CH:  { name: "Humanas", color: "#8b5cf6", short: "CH" }
+    MT:  { name: "Matemática", color: "#f59e0b", short: "MT", examArea: "MT" },
+    CN:  { name: "Natureza", color: "#10b981", short: "CN", examArea: "CN" },
+    FIS: { name: "Física", color: "#10b981", short: "Fís", examArea: "CN" },
+    QUI: { name: "Química", color: "#14b8a6", short: "Quím", examArea: "CN" },
+    BIO: { name: "Biologia", color: "#22c55e", short: "Bio", examArea: "CN" },
+    RED: { name: "Redação", color: "#ec4899", short: "RED", examArea: null },
+    LC:  { name: "Linguagens", color: "#3b82f6", short: "LC", examArea: "LC" },
+    CH:  { name: "Humanas", color: "#8b5cf6", short: "CH", examArea: "CH" }
   };
 
-  // Ciclo Atômico de 20 blocos de 1h00 = 20,0h/sem (7 CN, 6 MT, 3 RED, 2 LC, 2 CH)
   const CYCLE_BLOCKS = [
-    { id: 1,  area: "MT",  title: "Matemática — Aritmética & Funções",     mode: "40/60", tip: "25m teoria Onda 1→2 + 35m questões ENEM." },
-    { id: 2,  area: "FIS", title: "Física — Mecânica & Energia",           mode: "40/60", tip: "25m fórmulas ativas + 35m questões ENEM." },
+    { id: 1,  area: "MT",  title: "Matemática — Aritmética & Funções",     mode: "40/60", tip: "Pré-teste 5q → 25m aula só onde travou + 35m questões." },
+    { id: 2,  area: "FIS", title: "Física — Mecânica & Energia",           mode: "40/60", tip: "Pré-teste 5q → 25m fórmulas ativas + 35m questões ENEM." },
     { id: 3,  area: "LC",  title: "Linguagens — Estudo Reverso",           mode: "Reverso", tip: "15q ENEM (comando primeiro) + análise de erros." },
-    { id: 4,  area: "QUI", title: "Química — Geral & Estequiometria",      mode: "40/60", tip: "25m conceitos-chave + 35m questões ENEM." },
+    { id: 4,  area: "QUI", title: "Química — Geral & Estequiometria",      mode: "40/60", tip: "Pré-teste 5q → 25m aula objetiva + 35m questões ENEM." },
     { id: 5,  area: "CH",  title: "Humanas — Manutenção Reversa",          mode: "Reverso", tip: "15q ENEM + anotar apenas os erros na fila." },
-    { id: 6,  area: "MT",  title: "Matemática — Geometria",                mode: "40/60", tip: "25m propriedades visuais + 35m questões ENEM." },
-    { id: 7,  area: "QUI", title: "Química — Orgânica & Físico-Química",   mode: "40/60", tip: "25m funções/reações + 35m questões ENEM." },
+    { id: 6,  area: "MT",  title: "Matemática — Geometria",                mode: "40/60", tip: "Pré-teste 5q → 25m aula visual + 35m questões ENEM." },
+    { id: 7,  area: "QUI", title: "Química — Orgânica & Físico-Química",   mode: "40/60", tip: "Pré-teste 5q → 25m funções/reações + 35m questões." },
     { id: 8,  area: "RED", title: "Redação — Escrita Cronometrada",        mode: "1h15", tip: "Projeto de texto + redação completa sem consulta." },
-    { id: 9,  area: "BIO", title: "Biologia — Ecologia & Fisiologia",      mode: "40/60", tip: "25m resgate ativo + 35m questões ENEM." },
+    { id: 9,  area: "BIO", title: "Biologia — Ecologia & Fisiologia",      mode: "40/60", tip: "Pré-teste 5q → 25m resgate ativo + 35m questões ENEM." },
     { id: 10, area: "LC",  title: "Linguagens — Gêneros & Interpretação",  mode: "Reverso", tip: "15q ENEM focando em distratores." },
-    { id: 11, area: "MT",  title: "Matemática — Estatística & Probab.",    mode: "40/60", tip: "25m média/mediana/combinatória + 35m gráficos." },
-    { id: 12, area: "FIS", title: "Física — Eletrodinâmica & Circuitos",   mode: "40/60", tip: "25m U=Ri, P=Ui, resistores + 35m questões." },
+    { id: 11, area: "MT",  title: "Matemática — Estatística & Probab.",    mode: "40/60", tip: "Pré-teste 5q → 25m teoria + 35m gráficos/probabilidade." },
+    { id: 12, area: "FIS", title: "Física — Eletrodinâmica & Circuitos",   mode: "40/60", tip: "Pré-teste 5q → 25m U=Ri, P=Ui + 35m questões." },
     { id: 13, area: "CH",  title: "Humanas — Geografia & Atualidades",     mode: "Reverso", tip: "15q ENEM de geopolítica, agrária e ambiente." },
     { id: 14, area: "MT",  title: "Matemática — Lista Intercalada",        mode: "Misto", tip: "15q misturando 3 temas diferentes." },
     { id: 15, area: "RED", title: "Redação — Correção & Reescrita",        mode: "Ativa", tip: "Avalie C1–C5 e reescreva o pior parágrafo." },
     { id: 16, area: "MT",  title: "Matemática — Erros & FPOs",             mode: "Revisão", tip: "Refaça os erros e chutes (FPO) da semana." },
-    { id: 17, area: "BIO", title: "Biologia — Genética & Evolução",        mode: "40/60", tip: "25m teoria objetiva + 35m questões ENEM." },
-    { id: 18, area: "FIS", title: "Física — Ondulatória, Termo & Óptica",  mode: "40/60", tip: "25m v=λf, calorimetria, lentes + 35m questões." },
+    { id: 17, area: "BIO", title: "Biologia — Genética & Evolução",        mode: "40/60", tip: "Pré-teste 5q → 25m teoria objetiva + 35m questões." },
+    { id: 18, area: "FIS", title: "Física — Ondulatória, Termo & Óptica",  mode: "40/60", tip: "Pré-teste 5q → 25m v=λf, calorimetria, lentes + 35m." },
     { id: 19, area: "RED", title: "Redação — Repertório & C5",             mode: "Lapidação", tip: "Consolidar 3–4 repertórios coringa + C1/C3." },
     { id: 20, area: "MT",  title: "Matemática — Velocidade TRI",           mode: "Ritmo", tip: "15q fáceis/médias cronometradas (meta 90%)." }
   ];
 
+  // 38 Tópicos com palavras-chave para filtragem automática do Pré-Teste de 5 questões reais do ENEM
   const SYLLABUS_WAVES = [
-    { id: "mt_w1_1", wave: 1, area: "MT",  title: "Razão, Proporção e Regra de 3" },
-    { id: "mt_w1_2", wave: 1, area: "MT",  title: "Porcentagem e Juros" },
-    { id: "mt_w1_3", wave: 1, area: "MT",  title: "Escalas e Conversão de Unidades" },
-    { id: "mt_w1_4", wave: 1, area: "MT",  title: "Estatística (Média, Mediana, Moda) e Gráficos" },
-    { id: "mt_w1_5", wave: 1, area: "MT",  title: "Função do 1º e 2º Grau" },
-    { id: "mt_w1_6", wave: 1, area: "MT",  title: "Geometria Plana Básica" },
-    { id: "bio_w1_1", wave: 1, area: "BIO", title: "Ecologia e Ciclos Biogeoquímicos" },
-    { id: "bio_w1_2", wave: 1, area: "BIO", title: "Citologia e Metabolismo" },
-    { id: "bio_w1_3", wave: 1, area: "BIO", title: "Fisiologia Humana e Imunologia" },
-    { id: "qui_w1_1", wave: 1, area: "QUI", title: "Separação de Misturas e Propriedades" },
-    { id: "qui_w1_2", wave: 1, area: "QUI", title: "Ligações e Interações Intermoleculares" },
-    { id: "qui_w1_3", wave: 1, area: "QUI", title: "Funções Orgânicas e Estequiometria" },
-    { id: "qui_w1_4", wave: 1, area: "QUI", title: "Ácidos, Bases, Sais e pH" },
-    { id: "fis_w1_1", wave: 1, area: "FIS", title: "Cinemática e Gráficos" },
-    { id: "fis_w1_2", wave: 1, area: "FIS", title: "Leis de Newton, Trabalho e Energia" },
-    { id: "fis_w1_3", wave: 1, area: "FIS", title: "Termometria e Calorimetria" },
-    { id: "fis_w1_4", wave: 1, area: "FIS", title: "Circuitos Elétricos Básicos (U=Ri, P=Ui)" },
-    { id: "red_w1_1", wave: 1, area: "RED", title: "Competência 5 (5 Elementos = 200)" },
-    { id: "red_w1_2", wave: 1, area: "RED", title: "Estrutura Dissertativa Limpa (700 → 880+)" },
+    { id: "mt_w1_1",  wave: 1, area: "MT",  title: "Razão, Proporção e Regra de 3", kw: ["razao", "proporc", "diretamente", "inversamente", "litros", "minutos", "vazao"] },
+    { id: "mt_w1_2",  wave: 1, area: "MT",  title: "Porcentagem e Juros", kw: ["%", "porcent", "desconto", "juros", "taxa", "aumento", "lucro", "imposto"] },
+    { id: "mt_w1_3",  wave: 1, area: "MT",  title: "Escalas e Conversão de Unidades", kw: ["escala", "mapa", "1:", "quilometro", "centimetro", "metro", "milimetro", "hecta"] },
+    { id: "mt_w1_4",  wave: 1, area: "MT",  title: "Estatística (Média, Mediana, Moda) e Gráficos", kw: ["media", "mediana", "moda", "grafico", "tabela", "desvio", "pesquisa"] },
+    { id: "mt_w1_5",  wave: 1, area: "MT",  title: "Função do 1º e 2º Grau", kw: ["funcao", "parabola", "maximo", "minimo", "f(x)", "linear", "quadratica", "vertice"] },
+    { id: "mt_w1_6",  wave: 1, area: "MT",  title: "Geometria Plana Básica", kw: ["area", "triangulo", "retangulo", "circulo", "perimetro", "quadrado", "pitagoras", "raio"] },
+    { id: "bio_w1_1", wave: 1, area: "BIO", title: "Ecologia e Ciclos Biogeoquímicos", kw: ["ecologia", "especie", "biodiversidade", "carbono", "nitrogenio", "floresta", "cadeia", "ecossistema", "poluicao"] },
+    { id: "bio_w1_2", wave: 1, area: "BIO", title: "Citologia e Metabolismo", kw: ["celula", "mitocondria", "membrana", "fotossintese", "respiracao", "cloroplasto", "organela", "atp"] },
+    { id: "bio_w1_3", wave: 1, area: "BIO", title: "Fisiologia Humana e Imunologia", kw: ["vacina", "anticorpo", "sangue", "hormonio", "insulina", "imun", "sistema nervoso", "digest", "virus", "bacteria"] },
+    { id: "qui_w1_1", wave: 1, area: "QUI", title: "Separação de Misturas e Propriedades", kw: ["destilacao", "filtracao", "decantacao", "mistura", "densidade", "ebulicao", "solubilidade", "extracao"] },
+    { id: "qui_w1_2", wave: 1, area: "QUI", title: "Ligações e Interações Intermoleculares", kw: ["polar", "apolar", "ligacao", "hidrogenio", "intermolecular", "ionica", "covalente", "soluvel"] },
+    { id: "qui_w1_3", wave: 1, area: "QUI", title: "Funções Orgânicas e Estequiometria", kw: ["mol", "massa molar", "estequiometr", "alcool", "ester", "amina", "acido carboxilico", "carbono", "reacao"] },
+    { id: "qui_w1_4", wave: 1, area: "QUI", title: "Ácidos, Bases, Sais e pH", kw: ["ph", "acido", "base", "alcalin", "neutraliz", "sal", "hidroxido"] },
+    { id: "fis_w1_1", wave: 1, area: "FIS", title: "Cinemática e Gráficos", kw: ["velocidade", "aceleracao", "m/s", "km/h", "trajetoria", "movimento", "deslocamento"] },
+    { id: "fis_w1_2", wave: 1, area: "FIS", title: "Leis de Newton, Trabalho e Energia", kw: ["forca", "atrito", "energia", "trabalho", "potencia", "newton", "gravidade", "massa"] },
+    { id: "fis_w1_3", wave: 1, area: "FIS", title: "Termometria e Calorimetria", kw: ["calor", "temperatura", "termic", "calorimetro", "celsius", "dilatacao", "conducao", "conveccao"] },
+    { id: "fis_w1_4", wave: 1, area: "FIS", title: "Circuitos Elétricos Básicos (U=Ri, P=Ui)", kw: ["resistor", "corrente", "tensao", "volts", "watt", "kwh", "circuito", "lampada", "eletric"] },
+    { id: "red_w1_1", wave: 1, area: "RED", title: "Competência 5 (5 Elementos = 200)", kw: [] },
+    { id: "red_w1_2", wave: 1, area: "RED", title: "Estrutura Dissertativa Limpa (700 → 880+)", kw: [] },
 
-    { id: "mt_w2_1", wave: 2, area: "MT",  title: "Geometria Espacial e Projeção Ortogonal" },
-    { id: "mt_w2_3", wave: 2, area: "MT",  title: "Probabilidade e Análise Combinatória" },
-    { id: "mt_w2_4", wave: 2, area: "MT",  title: "Trigonometria, PA/PG e Exponencial/Log" },
-    { id: "bio_w2_1", wave: 2, area: "BIO", title: "Genética e Biotecnologia" },
-    { id: "bio_w2_2", wave: 2, area: "BIO", title: "Evolução, Botânica e Parasitoses" },
-    { id: "qui_w2_1", wave: 2, area: "QUI", title: "Termoquímica e Cinética" },
-    { id: "qui_w2_2", wave: 2, area: "QUI", title: "Eletroquímica (Pilhas e Eletrólise)" },
-    { id: "qui_w2_3", wave: 2, area: "QUI", title: "Equilíbrio Químico, Soluções e Orgânica" },
-    { id: "fis_w2_1", wave: 2, area: "FIS", title: "Ondulatória e Acústica" },
-    { id: "fis_w2_2", wave: 2, area: "FIS", title: "Óptica Geométrica e Hidrostática" },
-    { id: "fis_w2_3", wave: 2, area: "FIS", title: "Eletromagnetismo e Circuitos Mistos" },
-    { id: "lc_w2_1",  wave: 2, area: "LC",  title: "Funções da Linguagem, Gêneros e Variação" },
-    { id: "ch_w2_1",  wave: 2, area: "CH",  title: "Brasil, Filosofia Política e Geopolítica" },
-    { id: "red_w2_1", wave: 2, area: "RED", title: "Autoria (C3) e Coesão (C4) → 940+" },
+    { id: "mt_w2_1",  wave: 2, area: "MT",  title: "Geometria Espacial e Projeção Ortogonal", kw: ["volume", "cilindro", "prisma", "cone", "esfera", "cubo", "projecao", "ortogonal", "poliedro"] },
+    { id: "mt_w2_3",  wave: 2, area: "MT",  title: "Probabilidade e Análise Combinatória", kw: ["probabilidade", "chance", "sorteio", "combinac", "maneiras", "distintas", "permut", "dado"] },
+    { id: "mt_w2_4",  wave: 2, area: "MT",  title: "Trigonometria, PA/PG e Exponencial/Log", kw: ["seno", "cosseno", "tangente", "log", "exponencial", "progressao", "angulo", "graus"] },
+    { id: "bio_w2_1", wave: 2, area: "BIO", title: "Genética e Biotecnologia", kw: ["gene", "dna", "rna", "cromossomo", "alelo", "mutacao", "transgenico", "heranca", "proteina"] },
+    { id: "bio_w2_2", wave: 2, area: "BIO", title: "Evolução, Botânica e Parasitoses", kw: ["selecao natural", "evolucao", "planta", "folha", "semente", "parasita", "mosquito", "dengue", "malaria"] },
+    { id: "qui_w2_1", wave: 2, area: "QUI", title: "Termoquímica e Cinética", kw: ["entalpia", "exotermic", "endotermic", "combustao", "catalisador", "velocidade da reacao", "kj"] },
+    { id: "qui_w2_2", wave: 2, area: "QUI", title: "Eletroquímica (Pilhas e Eletrólise)", kw: ["pilha", "bateria", "eletrolise", "oxidacao", "reducao", "anodo", "catodo", "potencial"] },
+    { id: "qui_w2_3", wave: 2, area: "QUI", title: "Equilíbrio Químico, Soluções e Orgânica", kw: ["equilibrio", "concentracao", "solucao", "esterificacao", "saponificacao", "hidrolise", "polimero"] },
+    { id: "fis_w2_1", wave: 2, area: "FIS", title: "Ondulatória e Acústica", kw: ["onda", "frequencia", "hertz", "som", "sonor", "comprimento de onda", "ressonancia", "doppler"] },
+    { id: "fis_w2_2", wave: 2, area: "FIS", title: "Óptica Geométrica e Hidrostática", kw: ["luz", "lente", "espelho", "refracao", "reflexao", "pressao", "empuxo", "flutua", "profundidade"] },
+    { id: "fis_w2_3", wave: 2, area: "FIS", title: "Eletromagnetismo e Circuitos Mistos", kw: ["magnet", "ima", "bobina", "inducao", "paralelo", "serie", "resistencia equivalente"] },
+    { id: "lc_w2_1",  wave: 2, area: "LC",  title: "Funções da Linguagem, Gêneros e Variação", kw: ["linguagem", "variacao", "oralidade", "genero", "interlocutor", "poema", "cronica", "propaganda"] },
+    { id: "ch_w2_1",  wave: 2, area: "CH",  title: "Brasil, Filosofia Política e Geopolítica", kw: ["brasil", "colonia", "republica", "escrav", "democracia", "filosof", "estado", "geopolitic", "territorio"] },
+    { id: "red_w2_1", wave: 2, area: "RED", title: "Autoria (C3) e Coesão (C4) → 940+", kw: [] },
 
-    { id: "mt_w3_1", wave: 3, area: "MT",  title: "Combinatória Complexa, Log e Analítica" },
-    { id: "qui_w3_1", wave: 3, area: "QUI", title: "Equilíbrio Iônico e Orgânica Avançada" },
-    { id: "fis_w3_1", wave: 3, area: "FIS", title: "Geradores/Receptores e MHS" },
-    { id: "bio_w3_1", wave: 3, area: "BIO", title: "Bioquímica Avançada e Populações" },
-    { id: "red_w3_1", wave: 3, area: "RED", title: "Lapidação Gramatical (C1) → 960+" }
+    { id: "mt_w3_1",  wave: 3, area: "MT",  title: "Combinatória Complexa, Log e Analítica", kw: ["cartesiano", "circunferencia", "log", "combinat", "equacao da reta", "coordenadas"] },
+    { id: "qui_w3_1", wave: 3, area: "QUI", title: "Equilíbrio Iônico e Orgânica Avançada", kw: ["isomer", "quiral", "tampao", "hidrolise", "ka", "constante", "ioniz"] },
+    { id: "fis_w3_1", wave: 3, area: "FIS", title: "Geradores/Receptores e MHS", kw: ["gerador", "forca eletromotriz", "oscilacao", "pendulo", "harmonico", "mola"] },
+    { id: "bio_w3_1", wave: 3, area: "BIO", title: "Bioquímica Avançada e Populações", kw: ["enzima", "aminoacido", "nucleotideo", "populac", "deriva", "alelo", "proteina"] },
+    { id: "red_w3_1", wave: 3, area: "RED", title: "Lapidação Gramatical (C1) → 960+", kw: [] }
   ];
 
   // Diagnóstico real (diagnostico-enem (1).md — 29/12/2026) + Redação 700 (informado externamente)
@@ -100,7 +100,7 @@ window.ENEM_PLANNER = (() => {
     return [
       { id: "diag_mt_fpo", area: "MT",  title: "Auditar os 6 FPOs (Chute X) de Matemática", note: "15/44 reais vs. 21/44 brutos no ENEM 2026. Refaça sem olhar o gabarito.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:mt_fpo" },
       { id: "diag_cn_fpo", area: "CN",  title: "Auditar os 3 FPOs (Chute X) de Natureza", note: "16/45 reais vs. 19/45 brutos. Natureza tem peso 4 em Medicina.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:cn_fpo" },
-      { id: "diag_red_700", area: "RED", title: "Redação (700 • informada externamente): fechar C5 = 200", note: "Ponto de partida 700 (informado externamente). Garantir os 5 elementos na C5 e revisar C3 para subir a 880+ na Fase 1.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:red700" },
+      { id: "diag_red_700", area: "RED", title: "Redação (700 • informada externamente): fechar C5 = 200", note: "Ponto de partida 700 (informado externamente). Garantir os 5 elementos na C5 e revisar C3 para subir a 880+.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:red700" },
       { id: "diag_mt_w1a", area: "MT",  title: "Onda 1 MT: Razão, Proporção, Porcentagem e Escala", note: "Meta Fase 1: 15/44 → 27/44.", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:mt_w1a" },
       { id: "diag_fis_w1", area: "FIS", title: "Onda 1 Física: Cinemática, Newton e Circuitos (U=Ri)", note: "Base de CN (16/45 → 26/45 na Fase 1).", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:fis_w1" },
       { id: "diag_qui_w1", area: "QUI", title: "Onda 1 Química: Interações e Estequiometria", note: "Polaridade, funções orgânicas e estequiometria básica.", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:qui_w1" },
@@ -112,6 +112,12 @@ window.ENEM_PLANNER = (() => {
   let uiRevealedId = null;
   let waveFilter = 1;
   let timerTickHandle = null;
+  // Estado efêmero do Modal de Estudo (Pré-Teste 5q + Aulas)
+  let studyState = null; // { topicId, step: "gate"|"quiz"|"lessons", loading: false, questions: [], qIdx: 0, chosen: null, hits: 0 }
+
+  function normText(s) {
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
 
   function todayIso() {
     const d = new Date();
@@ -154,10 +160,8 @@ window.ENEM_PLANNER = (() => {
       if (m) {
         const min = Number(m[6]), max = Number(m[7]);
         out.areas[key] = {
-          real: Number(m[1]), total: Number(m[2]),
-          raw: Number(m[3]), fpo: Number(m[5]),
-          estMin: min, estMax: max, estMid: Math.round((min + max) / 2),
-          level: m[8].trim()
+          real: Number(m[1]), total: Number(m[2]), raw: Number(m[3]), fpo: Number(m[5]),
+          estMin: min, estMax: max, estMid: Math.round((min + max) / 2), level: m[8].trim()
         };
         matched++;
       }
@@ -179,6 +183,7 @@ window.ENEM_PLANNER = (() => {
       srsQueue: createInitialDiagQueue(),
       reviewsDoneToday: { date: todayIso(), count: 0 },
       syllabusDone: {},
+      preTests: {}, // { topicId: { score, total, date } }
       baselineDiag: JSON.parse(JSON.stringify(DEFAULT_BASELINE)),
       sisuWeights: { CN: 4, MT: 3, RED: 3, LC: 2, CH: 1 },
       sisuGoal: 830,
@@ -202,24 +207,16 @@ window.ENEM_PLANNER = (() => {
         blockTimer: { ...def.blockTimer, ...(root.planner.blockTimer || {}) },
         reviewsDoneToday: root.planner.reviewsDoneToday || def.reviewsDoneToday,
         syllabusDone: root.planner.syllabusDone || {},
+        preTests: root.planner.preTests || {},
         srsQueue: Array.isArray(root.planner.srsQueue) && root.planner.srsQueue.length ? root.planner.srsQueue : def.srsQueue,
         completedBlocks: Array.isArray(root.planner.completedBlocks) ? root.planner.completedBlocks : [],
         essayLog: Array.isArray(root.planner.essayLog) ? root.planner.essayLog : def.essayLog
       };
-      // Migração automática v4.2: preenche Redação 700 (informado externamente) se estava em 0
       if (!root.planner.baselineDiag.areas?.RED?.score) {
         root.planner.baselineDiag.areas.RED = { ...DEFAULT_BASELINE.areas.RED };
         if (root.planner.simSliders && root.planner.simSliders.RED === 880) root.planner.simSliders.RED = 700;
       }
-      if (!root.planner.essayLog.length) {
-        root.planner.essayLog = def.essayLog;
-      }
-      const oldRedItem = root.planner.srsQueue.find(x => x.id === "diag_red_0");
-      if (oldRedItem) {
-        oldRedItem.id = "diag_red_700";
-        oldRedItem.title = "Redação (700 • informada externamente): fechar C5 = 200";
-        oldRedItem.note = "Ponto de partida 700 (informado externamente). Garantir os 5 elementos na C5 e revisar C3 para subir a 880+.";
-      }
+      if (!root.planner.essayLog.length) root.planner.essayLog = def.essayLog;
     }
     const today = todayIso();
     if (root.planner.reviewsDoneToday.date !== today) {
@@ -283,19 +280,47 @@ window.ENEM_PLANNER = (() => {
 
       p.srsQueue.push({
         id: "srs_" + Date.now() + "_" + q + "_" + Math.random().toString(36).slice(2, 5),
-        area: area.id,
-        title: `${topicTxt} • Q${q}`,
+        area: area.id, title: `${topicTxt} • Q${q}`,
         note: `[${tag}] Sua: ${ev.resp?.ans || "-"} | Gab: ${ev.official || "?"}${rev.note ? ` — ${rev.note}` : ""}`,
         priority: ev.status === "fpo" || ev.status === "alert" ? 2 : 1,
-        stage: 0,
-        dueDate: todayIso(),
-        lastReviewed: null,
-        source: srcKey
+        stage: 0, dueDate: todayIso(), lastReviewed: null, source: srcKey
       });
       existingKeys.add(srcKey);
       added++;
     }
     return added;
+  }
+
+  // ==================== MOTOR DO PRÉ-TESTE DE 5 QUESTÕES (ENEM 2024–2026 OFFLINE) ====================
+  async function loadPreTestQuestions(topic, ctx) {
+    const areaMap = { LC: [6, 45], CH: [46, 90], CN: [91, 135], MT: [136, 180] };
+    const meta = AREA_META[topic.area];
+    if (!meta || !meta.examArea) return [];
+    const [startQ, endQ] = areaMap[meta.examArea];
+
+    const editions = ["local_2026", "local_2025", "local_2024"];
+    const candidates = [];
+    const kws = (topic.kw || []).map(normText);
+
+    for (const edId of editions) {
+      let bank = ctx.loadedBanks[edId];
+      if (!bank) {
+        try { bank = await ctx.ensureQuestionBank(edId); } catch {}
+      }
+      if (!bank?.byKey) continue;
+      const yr = bank.year || Number(edId.replace("local_", ""));
+      for (let q = startQ; q <= endQ; q++) {
+        const qObj = bank.byKey[String(q)];
+        if (!qObj || !qObj.correctAlternative || qObj.correctAlternative === "ANULADA") continue;
+        const fullTxt = normText((qObj.context || "") + " " + (qObj.alternatives || []).map(a => a.text || "").join(" "));
+        const score = kws.reduce((acc, kw) => acc + (fullTxt.includes(kw) ? 1 : 0), 0);
+        candidates.push({ ...qObj, year: yr, origQ: q, matchScore: score, rand: Math.random() });
+      }
+    }
+
+    // Prioriza questões com maior aderência de palavras-chave ao tópico + aleatoriedade entre empates
+    candidates.sort((a, b) => (b.matchScore - a.matchScore) || (a.rand - b.rand));
+    return candidates.slice(0, 5);
   }
 
   function calcWeightedAvg(scores, weights) {
@@ -327,9 +352,133 @@ window.ENEM_PLANNER = (() => {
     else if (p.subTab === "cycle") bodyHtml = renderCycleView(p);
     else bodyHtml = renderSisuView(p, ctx);
 
-    container.innerHTML = navHtml + bodyHtml;
+    const modalHtml = studyState ? renderStudyModal(p, ctx) : "";
+    container.innerHTML = navHtml + bodyHtml + modalHtml;
     bindPlannerEvents(container, p, ctx);
     syncBlockTimerUI(p);
+  }
+
+  // ==================== MODAL DE ESTUDO (PRÉ-TESTE 5Q COM PULAR + AULAS VERIFICADAS) ====================
+  function renderStudyModal(p, ctx) {
+    const topic = SYLLABUS_WAVES.find(t => t.id === studyState.topicId);
+    if (!topic) return "";
+    const m = AREA_META[topic.area] || { name: topic.area, color: "#3b82f6", examArea: null };
+    const lessons = (window.ENEM_LESSONS && window.ENEM_LESSONS[topic.id]) || [];
+    const savedPre = p.preTests?.[topic.id] || null;
+    const isDone = Boolean(p.syllabusDone[topic.id]);
+
+    let contentHtml = "";
+
+    if (studyState.step === "gate") {
+      contentHtml = `
+        <div class="pretest-gate">
+          <div style="font-size:15px;font-weight:700;margin-bottom:6px;">⚡ Regra das 5 Questões Antes da Aula</div>
+          <p class="muted" style="margin:0 0 14px;">
+            Resolva <strong>5 questões reais do ENEM</strong> deste assunto antes de assistir à aula para medir seu nível real (se acertar 4 ou 5/5, você pode pular a aula!).
+          </p>
+          ${savedPre ? `<div class="badge badge-blue" style="margin-bottom:12px;">Último pré-teste: ${savedPre.score}/${savedPre.total} (${savedPre.date})</div>` : ""}
+          <div class="btn-row" style="flex-direction:column;align-items:stretch;">
+            <button class="btn btn-primary" id="btnStartPreTest" ${studyState.loading ? "disabled" : ""}>
+              ${studyState.loading ? "⏳ Preparando 5 questões reais do ENEM..." : "⚡ Fazer 5 Questões Antes da Aula"}
+            </button>
+            <button class="btn btn-ghost" id="btnSkipPreTest">⏭ Pular teste e ir direto para as aulas</button>
+          </div>
+        </div>
+      `;
+    } else if (studyState.step === "quiz") {
+      const q = studyState.questions[studyState.qIdx];
+      if (!q) {
+        studyState.step = "lessons";
+        return renderStudyModal(p, ctx);
+      }
+      const extraImgs = (q.files || [])
+        .filter(url => ctx.isAllowedImageUrl(url) && !(q.context || "").includes(url))
+        .map(url => `<img src="${url}" alt="Imagem da questão" loading="lazy" />`).join("");
+      const stemHtml = ctx.renderSafeMarkdown(q.context || "") + extraImgs;
+      const altsHtml = (q.alternatives || []).map(a => {
+        let cls = "alt-card";
+        if (studyState.chosen) {
+          if (a.letter === q.correctAlternative) cls += " pretest-correct";
+          else if (a.letter === studyState.chosen) cls += " pretest-wrong";
+        }
+        return `
+          <button class="${cls}" data-pre-ans="${a.letter}" ${studyState.chosen ? "disabled" : ""}>
+            <span class="alt-letter">${a.letter}</span>
+            <div class="alt-body">${escapeHtml(a.text)}</div>
+          </button>
+        `;
+      }).join("");
+
+      contentHtml = `
+        <div class="card-header-row" style="margin-bottom:8px;">
+          <span class="badge badge-blue">Questão ${studyState.qIdx + 1}/5 • ENEM ${q.year} (Q${q.origQ})</span>
+          <button class="btn btn-ghost btn-sm" id="btnSkipPreTest">⏭ Pular para aulas</button>
+        </div>
+        <div class="q-stem" style="max-height:260px;overflow-y:auto;">${stemHtml}</div>
+        <div class="alt-list">${altsHtml}</div>
+        ${studyState.chosen ? `
+          <div class="card-header-row" style="margin-top:10px;">
+            <span class="badge ${studyState.chosen === q.correctAlternative ? "badge-green" : "badge-red"}">
+              ${studyState.chosen === q.correctAlternative ? "✓ Acertou!" : `✕ Gabarito: ${q.correctAlternative}`}
+            </span>
+            <button class="btn btn-primary btn-sm" id="btnNextPreQ">
+              ${studyState.qIdx < studyState.questions.length - 1 ? "Próxima →" : "Ver Resultado & Aulas →"}
+            </button>
+          </div>
+        ` : ""}
+      `;
+    } else {
+      // Etapa "lessons": Veredito do pré-teste (se feito) + Lista de subtópicos com links verificados
+      let verdictHtml = "";
+      if (savedPre) {
+        if (savedPre.score >= 4) {
+          verdictHtml = `<div class="srs-done-box" style="margin-bottom:12px;text-align:left;">🟢 <strong>Nível Alto (${savedPre.score}/5):</strong> você já domina este tema! Pode pular a aula e marcar como concluído.</div>`;
+        } else if (savedPre.score >= 2) {
+          verdictHtml = `<div class="alert-banner" style="margin-bottom:12px;">🟡 <strong>Intermediário (${savedPre.score}/5):</strong> faça Estudo Reverso — assista só ao subtópico onde travou.</div>`;
+        } else {
+          verdictHtml = `<div class="alert-banner" style="margin-bottom:12px;border-color:var(--danger);">🔴 <strong>Base Necessária (${savedPre.score}/5):</strong> assista às aulas abaixo (25m) e resolva 15 questões.</div>`;
+        }
+      }
+
+      const lessonsHtml = lessons.length
+        ? lessons.map(l => `
+            <a class="lesson-link-card" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">
+              <div style="flex:1;min-width:0;">
+                <div class="lesson-subtopic">${escapeHtml(l.subtopic)}</div>
+                <div class="lesson-title">${escapeHtml(l.title)}</div>
+                <div class="lesson-meta">📺 ${escapeHtml(l.channel)} • <span style="color:var(--success)">✓ 3× verificada</span></div>
+              </div>
+              <span class="btn btn-primary btn-sm" style="flex-shrink:0;">▶ Ver</span>
+            </a>
+          `).join("")
+        : `<div class="empty-state">Nenhuma aula vinculada a este tópico.</div>`;
+
+      contentHtml = `
+        ${verdictHtml}
+        <div class="lessons-list">${lessonsHtml}</div>
+        <div class="btn-row" style="margin-top:14px;justify-content:space-between;">
+          ${m.examArea ? `<button class="btn btn-ghost btn-sm" id="btnRedoPreTest">⚡ Refazer 5 Questões</button>` : `<span></span>`}
+          <button class="btn ${isDone ? "btn-ghost" : "btn-success"} btn-sm" id="btnMarkTopicDoneModal">
+            ${isDone ? "✓ Já concluído" : "✓ Concluir Tópico (+1d Revisão)"}
+          </button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="modal-backdrop" id="studyModalBackdrop">
+        <div class="modal-box study-modal-box">
+          <div class="card-header-row" style="margin-bottom:10px;">
+            <div>
+              <span class="badge" style="background:${m.color}22;color:${m.color};">${m.name} • Onda ${topic.wave}</span>
+              <h3 style="margin:4px 0 0;">${escapeHtml(topic.title)}</h3>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnCloseStudyModal">✕</button>
+          </div>
+          ${contentHtml}
+        </div>
+      </div>
+    `;
   }
 
   // ==================== SUB-ABA 1: HOJE (MINIMALISTA — 2 PASSOS) ====================
@@ -340,6 +489,10 @@ window.ENEM_PLANNER = (() => {
     const blocksWeek = p.completedBlocks.filter(b => b.date >= addDaysIso(-6)).length;
     const curBlock = CYCLE_BLOCKS[p.cycleIndex % CYCLE_BLOCKS.length];
     const meta = AREA_META[curBlock.area] || { name: curBlock.area, color: "#3b82f6", short: curBlock.area };
+
+    // Encontra o próximo tópico pendente desta área na Trilha para abrir direto do cartão Hoje
+    const suggestedTopic = SYLLABUS_WAVES.find(t => t.area === curBlock.area && !p.syllabusDone[t.id])
+      || SYLLABUS_WAVES.find(t => t.area === curBlock.area);
 
     let srsHtml = "";
     if (cappedDue.length > 0) {
@@ -411,13 +564,16 @@ window.ENEM_PLANNER = (() => {
             </div>
           </div>
 
-          <button class="btn btn-success" id="btnCompleteBlock" style="width:100%;margin-top:12px;">✓ Concluir Bloco & Avançar</button>
+          <div class="btn-row" style="margin-top:12px;">
+            ${suggestedTopic ? `<button class="btn btn-ghost" data-open-study="${suggestedTopic.id}" style="flex:1;">📚 Pré-Teste 5q & Aulas</button>` : ""}
+            <button class="btn btn-success" id="btnCompleteBlock" style="flex:1;">✓ Concluir Bloco</button>
+          </div>
         </div>
       </div>
     `;
   }
 
-  // ==================== SUB-ABA 2: CICLO & TRILHA (ENXUTA) ====================
+  // ==================== SUB-ABA 2: CICLO & TRILHA (COM AULAS E PRÉ-TESTE) ====================
   function renderCycleView(p) {
     const filteredTopics = SYLLABUS_WAVES.filter(t => t.wave === waveFilter);
     const totalDone = Object.keys(p.syllabusDone).length;
@@ -425,13 +581,17 @@ window.ENEM_PLANNER = (() => {
 
     const topicsHtml = filteredTopics.map(t => {
       const doneDate = p.syllabusDone[t.id];
+      const pre = p.preTests?.[t.id];
       const m = AREA_META[t.area] || { color: "#3b82f6", short: t.area };
+      const countLessons = (window.ENEM_LESSONS?.[t.id] || []).length;
       return `
-        <label class="syllabus-row ${doneDate ? "done" : ""}">
+        <div class="syllabus-row ${doneDate ? "done" : ""}">
           <input type="checkbox" class="cb-syllabus" data-topic-id="${t.id}" ${doneDate ? "checked" : ""} />
           <span class="badge" style="background:${m.color}22;color:${m.color};min-width:42px;text-align:center;">${m.short}</span>
           <span style="flex:1;">${escapeHtml(t.title)}</span>
-        </label>
+          ${pre ? `<span class="badge ${pre.score >= 4 ? "badge-green" : pre.score >= 2 ? "badge-amber" : "badge-red"}">${pre.score}/5</span>` : ""}
+          <button class="btn btn-ghost btn-sm" data-open-study="${t.id}">▶ Aulas (${countLessons})</button>
+        </div>
       `;
     }).join("");
 
@@ -450,7 +610,7 @@ window.ENEM_PLANNER = (() => {
     return `
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header-row" style="margin-bottom:10px;">
-          <h2 style="margin:0;">Trilha de Conteúdos (${totalDone}/${SYLLABUS_WAVES.length} • ${pctSyllabus}%)</h2>
+          <h2 style="margin:0;">Trilha & Aulas Gratuitas (${totalDone}/${SYLLABUS_WAVES.length} • ${pctSyllabus}%)</h2>
           <div class="segmented">
             <button class="seg-btn ${waveFilter === 1 ? "active" : ""}" data-wave="1">Onda 1</button>
             <button class="seg-btn ${waveFilter === 2 ? "active" : ""}" data-wave="2">Onda 2</button>
@@ -460,7 +620,7 @@ window.ENEM_PLANNER = (() => {
         <div class="syllabus-list">${topicsHtml}</div>
       </div>
 
-      <details class="card clean-fold" open>
+      <details class="card clean-fold">
         <summary>
           <span><strong>Ciclo de 20 Blocos (20h/sem)</strong> • 7h CN • 6h MT • 3h Red • 2h LC • 2h CH</span>
         </summary>
@@ -621,15 +781,101 @@ window.ENEM_PLANNER = (() => {
     }
   }
 
+  function markTopicDone(p, tid) {
+    const topic = SYLLABUS_WAVES.find(x => x.id === tid);
+    p.syllabusDone[tid] = todayIso();
+    if (topic && !p.srsQueue.some(x => x.source === `syl:${tid}`)) {
+      p.srsQueue.push({
+        id: "srs_" + Date.now() + "_" + tid, area: topic.area, title: topic.title,
+        note: `Onda ${topic.wave} concluída — faça 2 questões ou resgate ativo.`,
+        priority: topic.wave === 1 ? 1 : 0, stage: 0, dueDate: addDaysIso(1), lastReviewed: null, source: `syl:${tid}`
+      });
+    }
+  }
+
   function bindPlannerEvents(container, p, ctx) {
     container.querySelectorAll("[data-subtab]").forEach(btn => {
       btn.addEventListener("click", () => { p.subTab = btn.dataset.subtab; ctx.scheduleSave(); render(ctx); });
     });
 
-    container.querySelector("#btnRevealSrs")?.addEventListener("click", e => {
-      uiRevealedId = e.currentTarget.dataset.srsId;
+    // Abrir Modal de Estudo (Pré-Teste 5q + Aulas)
+    container.querySelectorAll("[data-open-study]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.openStudy;
+        const topic = SYLLABUS_WAVES.find(x => x.id === tid);
+        const hasExamArea = Boolean(AREA_META[topic?.area]?.examArea);
+        studyState = { topicId: tid, step: hasExamArea ? "gate" : "lessons", loading: false, questions: [], qIdx: 0, chosen: null, hits: 0 };
+        render(ctx);
+      });
+    });
+
+    // Eventos do Modal de Estudo
+    container.querySelector("#btnCloseStudyModal")?.addEventListener("click", () => { studyState = null; render(ctx); });
+    container.querySelector("#studyModalBackdrop")?.addEventListener("click", e => {
+      if (e.target.id === "studyModalBackdrop") { studyState = null; render(ctx); }
+    });
+    container.querySelector("#btnSkipPreTest")?.addEventListener("click", () => {
+      if (!studyState) return;
+      studyState.step = "lessons";
       render(ctx);
     });
+    container.querySelector("#btnStartPreTest")?.addEventListener("click", async () => {
+      if (!studyState) return;
+      const topic = SYLLABUS_WAVES.find(x => x.id === studyState.topicId);
+      studyState.loading = true;
+      render(ctx);
+      const qs = await loadPreTestQuestions(topic, ctx);
+      if (!qs.length) {
+        studyState.loading = false;
+        studyState.step = "lessons";
+        render(ctx);
+        return;
+      }
+      studyState.loading = false;
+      studyState.questions = qs;
+      studyState.qIdx = 0;
+      studyState.chosen = null;
+      studyState.hits = 0;
+      studyState.step = "quiz";
+      render(ctx);
+    });
+    container.querySelector("#btnRedoPreTest")?.addEventListener("click", () => {
+      if (!studyState) return;
+      studyState.step = "gate";
+      render(ctx);
+    });
+    container.querySelectorAll("[data-pre-ans]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!studyState || studyState.chosen) return;
+        const ans = btn.dataset.preAns;
+        const q = studyState.questions[studyState.qIdx];
+        studyState.chosen = ans;
+        if (ans === q.correctAlternative) studyState.hits++;
+        render(ctx);
+      });
+    });
+    container.querySelector("#btnNextPreQ")?.addEventListener("click", () => {
+      if (!studyState) return;
+      if (studyState.qIdx < studyState.questions.length - 1) {
+        studyState.qIdx++;
+        studyState.chosen = null;
+      } else {
+        p.preTests[studyState.topicId] = { score: studyState.hits, total: studyState.questions.length, date: todayIso() };
+        studyState.step = "lessons";
+        ctx.scheduleSave();
+      }
+      render(ctx);
+    });
+    container.querySelector("#btnMarkTopicDoneModal")?.addEventListener("click", () => {
+      if (!studyState) return;
+      markTopicDone(p, studyState.topicId);
+      ctx.scheduleSave();
+      studyState = null;
+      render(ctx);
+    });
+
+    // SRS
+    container.querySelector("#btnRevealSrs")?.addEventListener("click", e => { uiRevealedId = e.currentTarget.dataset.srsId; render(ctx); });
     container.querySelectorAll("[data-srs-rate]").forEach(btn => {
       btn.addEventListener("click", () => { rateSrsItem(p, btn.dataset.srsId, btn.dataset.srsRate); ctx.scheduleSave(); render(ctx); });
     });
@@ -716,19 +962,8 @@ window.ENEM_PLANNER = (() => {
     container.querySelectorAll(".cb-syllabus").forEach(cb => {
       cb.addEventListener("change", () => {
         const tid = cb.dataset.topicId;
-        const topic = SYLLABUS_WAVES.find(x => x.id === tid);
-        if (cb.checked) {
-          p.syllabusDone[tid] = todayIso();
-          if (topic && !p.srsQueue.some(x => x.source === `syl:${tid}`)) {
-            p.srsQueue.push({
-              id: "srs_" + Date.now() + "_" + tid, area: topic.area, title: topic.title,
-              note: `Onda ${topic.wave} concluída — faça 2 questões ou resgate ativo.`,
-              priority: topic.wave === 1 ? 1 : 0, stage: 0, dueDate: addDaysIso(1), lastReviewed: null, source: `syl:${tid}`
-            });
-          }
-        } else {
-          delete p.syllabusDone[tid];
-        }
+        if (cb.checked) markTopicDone(p, tid);
+        else delete p.syllabusDone[tid];
         ctx.scheduleSave();
         render(ctx);
       });

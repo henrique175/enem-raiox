@@ -1,13 +1,14 @@
-// Service Worker v4.0 — Cache offline nativo de ENEM 2026/2025/2024 + Simulado Misto + Planejador Med
-const CACHE_NAME = "enem-raiox-v4.2";
+// Service Worker v4.3 — Inclui catálogo verificado de aulas gratuitas (lessons.js) + Pré-Teste 5q
+const CACHE_NAME = "enem-raiox-v4.3";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.2",
-  "./data.js?v=4.0",
-  "./db.js?v=4.0",
-  "./planner.js?v=4.2",
-  "./app.js?v=4.0",
+  "./styles.css?v=4.3",
+  "./data.js?v=4.3",
+  "./db.js?v=4.3",
+  "./lessons.js?v=4.3",
+  "./planner.js?v=4.3",
+  "./app.js?v=4.3",
   "./banks/enem2026.json",
   "./banks/enem2025.json",
   "./banks/enem2024.json",

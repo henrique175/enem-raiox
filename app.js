@@ -742,7 +742,11 @@
         getQuestionData,
         getTotalQuestions,
         computeAreaStats,
-        getEssayTotal
+        getEssayTotal,
+        loadedBanks,
+        ensureQuestionBank,
+        renderSafeMarkdown,
+        isAllowedImageUrl
       });
     }
     tickTimers();
