@@ -1,6 +1,6 @@
 {
-  "name": "ENEM Raio-X — Simulado Diagnóstico & Plano de Estudos",
-  "short_name": "ENEM Raio-X",
+  "name": "ENEM Raio-X • Janaína — Rumo à Medicina",
+  "short_name": "ENEM da Jana",
   "description": "Simulado diagnóstico oficial do ENEM com cronômetro, detecção de falsos positivos, estimativa TRI, caderno de erros e plano de estudos offline.",
   "start_url": "./index.html",
   "scope": "./",

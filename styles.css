@@ -649,6 +649,19 @@ details.clean-fold[open] summary::after { content: "▴"; }
 .evo-svg { width: 100%; height: auto; display: block; color: var(--text); }
 .q-stem img { cursor: zoom-in; }
 
+/* Cartão de carinho para Janaína (v5.1) */
+.jana-banner {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.12), rgba(245, 158, 11, 0.10));
+  border: 1px solid rgba(236, 72, 153, 0.28);
+  border-radius: 13px; padding: 13px 16px; margin-bottom: 14px;
+}
+.jana-greet { font-size: 16px; font-weight: 800; margin-bottom: 3px; }
+.jana-note { font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+body.light .jana-banner {
+  background: linear-gradient(135deg, #fdf2f8, #fffbeb);
+  border-color: #f9a8d4;
+}
+
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: grid !important; }

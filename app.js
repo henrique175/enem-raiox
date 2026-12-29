@@ -158,8 +158,8 @@
     return {
       theme: "dark",
       soundOn: true,
-      viewMode: "focus", // Modo Foco (1 questão por vez) como padrão para exibir a questão completa
-      activeTab: "setup",
+      viewMode: "focus",
+      activeTab: "planner",
       activeSimId: first.id,
       simulations: [first]
     };

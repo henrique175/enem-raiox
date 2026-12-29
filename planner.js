@@ -109,6 +109,35 @@ window.ENEM_PLANNER = (() => {
     ];
   }
 
+  const LOVE_NOTES = [
+    "Um bloquinho de cada vez, Janaína. Tenho um orgulho enorme da sua dedicação — Medicina já tem o seu nome! 🩺💛",
+    "Não precisa ser perfeito hoje, só constante. Você é muito mais capaz do que imagina, Jana! ✨",
+    "Cada questão revisada hoje é um passo mais perto do seu jaleco. Estou torcendo por você em cada detalhe! 💛",
+    "Respira fundo, confia no seu processo e vai no seu ritmo. Eu acredito demais em você, Janaína! 🌿",
+    "Seu esforço silencioso de hoje vai virar o sorriso mais bonito no dia da aprovação. Você consegue! 🩺",
+    "Se o dia estiver cansado, faça só 1 bloco ou as revisões. Cuidar de você também faz parte da aprovação 💛",
+    "Olha o quanto você já avançou! Cada minuto focado aqui está construindo o seu futuro na Medicina ✨"
+  ];
+
+  const BLOCK_CHEERS = [
+    "Mais 1h garantida, Janaína! Orgulho demais de você 💛",
+    "Bloco concluído! Um passo lindo rumo à Medicina 🩺✨",
+    "Mandou muito bem, Jana! Dá uma respirada e bebe água 💧",
+    "Constância de futura médica! Parabéns por mais esse bloco 💛"
+  ];
+
+  function getGreetingForJanaina() {
+    const h = new Date().getHours();
+    if (h < 12) return "Bom dia, Janaína ☀️";
+    if (h < 18) return "Boa tarde, Janaína 💛";
+    return "Boa noite, Janaína ✨";
+  }
+
+  function getDailyLoveNote() {
+    const dayNum = Math.floor(Date.now() / 86400000);
+    return LOVE_NOTES[dayNum % LOVE_NOTES.length];
+  }
+
   let uiRevealedId = null;
   let waveFilter = 1;
   let devFilter = "all"; // "all" | "done" | "pending"
@@ -468,11 +497,11 @@ window.ENEM_PLANNER = (() => {
       let verdictHtml = "";
       if (savedPre) {
         if (savedPre.score >= 4) {
-          verdictHtml = `<div class="srs-done-box" style="margin-bottom:12px;text-align:left;">🟢 <strong>Nível Alto (${savedPre.score}/5):</strong> você já domina este tema! Pode pular a aula e marcar como concluído.</div>`;
+          verdictHtml = `<div class="srs-done-box" style="margin-bottom:12px;text-align:left;">🟢 <strong>Arrasou, Janaína! (${savedPre.score}/5):</strong> você já domina bem este assunto! Pode pular a aula com tranquilidade e marcar como concluído 💛</div>`;
         } else if (savedPre.score >= 2) {
-          verdictHtml = `<div class="alert-banner" style="margin-bottom:12px;">🟡 <strong>Intermediário (${savedPre.score}/5):</strong> faça Estudo Reverso — assista só ao subtópico onde travou.</div>`;
+          verdictHtml = `<div class="alert-banner" style="margin-bottom:12px;">🟡 <strong>Boa base, Jana (${savedPre.score}/5):</strong> você já sabe boa parte! Veja só a aula do subtópico onde travou — rapidinho você fecha isso ✨</div>`;
         } else {
-          verdictHtml = `<div class="alert-banner" style="margin-bottom:12px;border-color:var(--danger);">🔴 <strong>Base Necessária (${savedPre.score}/5):</strong> assista às aulas abaixo (25m) e resolva 15 questões.</div>`;
+          verdictHtml = `<div class="alert-banner" style="margin-bottom:12px;border-color:var(--danger);">💛 <strong>Fica tranquila, Janaína (${savedPre.score}/5):</strong> descobrir isso agora é ouro puro! Assista às aulas com calma que já já esse assunto vira ponto garantido.</div>`;
         }
       }
 
@@ -558,7 +587,7 @@ window.ENEM_PLANNER = (() => {
         </div>
       `;
     } else {
-      srsHtml = `<div class="srs-done-box"><strong>✓ Revisões em dia hoje!</strong></div>`;
+      srsHtml = `<div class="srs-done-box"><strong>✓ Revisões em dia hoje, Janaína!</strong><div class="muted" style="margin:4px 0 0;font-size:12.5px;">Que orgulho de você — sua memória está cada vez mais forte 💛</div></div>`;
     }
 
     const t = p.blockTimer;
@@ -566,6 +595,11 @@ window.ENEM_PLANNER = (() => {
     const rem = Math.max(0, t.totalSec - elapsed);
 
     return `
+      <div class="jana-banner">
+        <div class="jana-greet">${getGreetingForJanaina()}</div>
+        <div class="jana-note">${getDailyLoveNote()}</div>
+      </div>
+
       <div class="planner-strip">
         <span>Revisões: <strong>${doneToday}/${Math.min(MAX_DAILY_REVIEWS, doneToday + remainingCap)}</strong></span>
         <span>Hoje: <strong>${blocksToday}h</strong></span>
@@ -882,9 +916,9 @@ window.ENEM_PLANNER = (() => {
               <div class="sub">${base.date} • Pesos ${p.sisuWeights.CN}/${p.sisuWeights.MT}/${p.sisuWeights.RED}/${p.sisuWeights.LC}/${p.sisuWeights.CH}</div>
             </div>
             <div class="kpi-card">
-              <div class="label">Meta Medicina</div>
+              <div class="label">Meta Medicina • Janaína</div>
               <div class="value" style="color:var(--success)">${p.sisuGoal}</div>
-              <div class="sub">${diffGoal > 0 ? `Faltam +${diffGoal} pts` : "Meta atingida ✓"}</div>
+              <div class="sub">${diffGoal > 0 ? `Faltam +${diffGoal} pts — você chega lá 💛` : "Meta atingida! Orgulho demais 🩺✨"}</div>
             </div>
           </div>
 
@@ -1073,13 +1107,13 @@ window.ENEM_PLANNER = (() => {
         studyState.qIdx++;
         studyState.chosen = null;
       } else if (studyState.mode === "srs") {
-        window.ENEM_UI?.toast(studyState.hits ? "✓ Acertou na revisão! Agora avalie abaixo." : "Revise a anotação e marque Errei (+1d).", studyState.hits ? "success" : "info");
+        window.ENEM_UI?.toast(studyState.hits ? "Acertou na revisão, Jana! Que orgulho 💛" : "Sem problema, Jana — marque Errei (+1d) que ela fixa rapidinho ✨", studyState.hits ? "success" : "info");
         studyState = null;
       } else {
         if (studyState.mode === "pre5" || !p.preTests[studyState.topicId]) {
           p.preTests[studyState.topicId] = { score: studyState.hits, total: studyState.questions.length, date: todayIso() };
         }
-        window.ENEM_UI?.toast(`Concluído: ${studyState.hits}/${studyState.questions.length} acertos!`, "success");
+        window.ENEM_UI?.toast(`Mandou bem, Janaína: ${studyState.hits}/${studyState.questions.length} acertos! 💛`, "success");
         studyState.step = "lessons";
         ctx.scheduleSave();
       }
@@ -1133,6 +1167,8 @@ window.ENEM_PLANNER = (() => {
     container.querySelector("#btnBlockTimerReset")?.addEventListener("click", () => {
       p.blockTimer = { elapsedSec: 0, running: false, startedAt: null, totalSec: BLOCK_SECONDS };
       ctx.scheduleSave();
+      const cheer = BLOCK_CHEERS[p.completedBlocks.length % BLOCK_CHEERS.length];
+      window.ENEM_UI?.toast(cheer, "success", 3200);
       render(ctx);
     });
 
@@ -1143,6 +1179,8 @@ window.ENEM_PLANNER = (() => {
       if (p.cycleIndex >= CYCLE_BLOCKS.length) { p.cycleIndex = 0; p.cycleLap = (p.cycleLap || 1) + 1; }
       p.blockTimer = { elapsedSec: 0, running: false, startedAt: null, totalSec: BLOCK_SECONDS };
       ctx.scheduleSave();
+      const cheer = BLOCK_CHEERS[p.completedBlocks.length % BLOCK_CHEERS.length];
+      window.ENEM_UI?.toast(cheer, "success", 3200);
       render(ctx);
     });
 
@@ -1150,6 +1188,8 @@ window.ENEM_PLANNER = (() => {
       p.cycleIndex = (p.cycleIndex + 1) % CYCLE_BLOCKS.length;
       p.blockTimer = { elapsedSec: 0, running: false, startedAt: null, totalSec: BLOCK_SECONDS };
       ctx.scheduleSave();
+      const cheer = BLOCK_CHEERS[p.completedBlocks.length % BLOCK_CHEERS.length];
+      window.ENEM_UI?.toast(cheer, "success", 3200);
       render(ctx);
     });
 
