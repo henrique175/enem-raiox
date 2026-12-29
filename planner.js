@@ -118,6 +118,68 @@ window.ENEM_PLANNER = (() => {
     return `${m}:${r}`;
   }
 
+  // Diagnóstico real pré-carregado (diagnostico-enem (1).md — ENEM 2026 Completo, 29/12/2026)
+  const DEFAULT_BASELINE = {
+    title: "Diagnóstico #1 — ENEM 2026 Completo",
+    date: "29/12/2026",
+    weeklyHours: 20,
+    areas: {
+      LC:  { real: 29, total: 45, raw: 31, fpo: 2, estMin: 578, estMax: 626, estMid: 602, level: "Nível 3 — Competitivo" },
+      CH:  { real: 36, total: 45, raw: 36, fpo: 0, estMin: 652, estMax: 698, estMid: 675, level: "Nível 4 — Alta Performance" },
+      CN:  { real: 16, total: 45, raw: 19, fpo: 3, estMin: 528, estMax: 568, estMid: 548, level: "Nível 2 — Intermediário" },
+      MT:  { real: 15, total: 44, raw: 21, fpo: 6, estMin: 555, estMax: 610, estMid: 582, level: "Nível 2 — Intermediário" },
+      RED: { score: 0, target: 960 }
+    }
+  };
+
+  function createInitialDiagQueue() {
+    const t = todayIso();
+    return [
+      { id: "diag_red_0", area: "RED", title: "Marco Zero de Redação (1h15 cronometrada)", note: "No diagnóstico (29/12/2026), a Redação ainda está em 0/1000. Escreva 1 texto completo na aba 3 (Redação C1–C5) e registre a nota no Diário para calibrar sua Média Ponderada real.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:red0" },
+      { id: "diag_mt_fpo", area: "MT", title: "Auditar os 6 Falsos Positivos (Chute X) de Matemática", note: "Diagnóstico ENEM 2026: 15/44 reais vs. 21/44 brutos (6 FPOs = 28% da nota bruta no chute!). Refaça essas 6 questões entendendo o método completo.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:mt_fpo" },
+      { id: "diag_cn_fpo", area: "CN", title: "Auditar os 3 Falsos Positivos (Chute X) de Natureza", note: "Diagnóstico ENEM 2026: 16/45 reais vs. 19/45 brutos (3 FPOs). Natureza tem PESO 4 em Medicina — transformar esses 3 chutes em domínio real rende pontos multiplicados.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:cn_fpo" },
+      { id: "diag_mt_w1a", area: "MT", title: "Onda 1 MT: Razão, Proporção, Porcentagem e Escala", note: "Meta Fase 1: subir Matemática de 15/44 para 27/44 (+158 pts TRI). Domine regra de 3, aumentos/descontos sucessivos e conversão de unidades.", priority: 2, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:mt_w1a" },
+      { id: "diag_fis_w1", area: "FIS", title: "Onda 1 Física: Cinemática, Leis de Newton e Circuitos (U=Ri)", note: "Base de CN (16/45 → 26/45 na Fase 1). Comece pelos conceitos de maior incidência: consumo kWh, P=Ui, U=Ri e trabalho/energia.", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:fis_w1" },
+      { id: "diag_qui_w1", area: "QUI", title: "Onda 1 Química: Interações Intermoleculares e Estequiometria", note: "Base de CN (peso 4): polaridade, separação de misturas, funções orgânicas e estequiometria básica (regra de 3 molar).", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:qui_w1" },
+      { id: "diag_bio_w1", area: "BIO", title: "Onda 1 Biologia: Ecologia, Citologia e Fisiologia/Imuno", note: "Bloco de retorno rápido em CN: cadeias alimentares, ciclos biogeoquímicos, organelas e imunologia/vacinas.", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:bio_w1" },
+      { id: "diag_lc_fpo", area: "LC", title: "Auditar os 2 FPOs de Linguagens + Treino de Comando", note: "Diagnóstico ENEM 2026: 29/45 reais (31 brutos, 2 FPOs). Modo Estudo Reverso: leia sempre o comando antes do texto para ir de 29 → 39/45.", priority: 1, stage: 0, dueDate: t, lastReviewed: null, source: "diag2026:lc_fpo" }
+    ];
+  }
+
+  function parseDiagnosisMarkdown(mdText) {
+    const out = JSON.parse(JSON.stringify(DEFAULT_BASELINE));
+    const titleM = mdText.match(/^#\s+Diagnóstico ENEM Raio-X\s+[—-]\s+(.+)$/m);
+    if (titleM) out.title = titleM[1].trim();
+    const dateM = mdText.match(/Data:\s*([0-9/]+)/i);
+    if (dateM) out.date = dateM[1].trim();
+    const hoursM = mdText.match(/Carga:\s*(\d+)/i);
+    if (hoursM) out.weeklyHours = Number(hoursM[1]) || 20;
+
+    const mapArea = [
+      { key: "LC", re: /\|\s*Linguagens\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)[–-](\d+)\s*\|\s*([^|]+)\|/i },
+      { key: "CH", re: /\|\s*Humanas\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)[–-](\d+)\s*\|\s*([^|]+)\|/i },
+      { key: "CN", re: /\|\s*Natureza\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)[–-](\d+)\s*\|\s*([^|]+)\|/i },
+      { key: "MT", re: /\|\s*Matemática\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\/(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)[–-](\d+)\s*\|\s*([^|]+)\|/i }
+    ];
+    let matched = 0;
+    mapArea.forEach(({ key, re }) => {
+      const m = mdText.match(re);
+      if (m) {
+        const min = Number(m[6]), max = Number(m[7]);
+        out.areas[key] = {
+          real: Number(m[1]), total: Number(m[2]),
+          raw: Number(m[3]), fpo: Number(m[5]),
+          estMin: min, estMax: max, estMid: Math.round((min + max) / 2),
+          level: m[8].trim()
+        };
+        matched++;
+      }
+    });
+    const redM = mdText.match(/\|\s*\*\*Redação\*\*\s*\|\s*\*\*(\d+)\/1000\*\*/i);
+    if (redM) out.areas.RED.score = Number(redM[1]);
+    return matched >= 1 ? out : null;
+  }
+
   function createDefaultPlanner() {
     return {
       subTab: "today",
@@ -125,12 +187,13 @@ window.ENEM_PLANNER = (() => {
       cycleLap: 1,
       completedBlocks: [], // [{ blockId, area, date, iso }]
       blockTimer: { elapsedSec: 0, running: false, startedAt: null, totalSec: BLOCK_SECONDS },
-      srsQueue: [], // [{ id, area, title, note, priority, stage, dueDate, lastReviewed, source }]
+      srsQueue: createInitialDiagQueue(),
       reviewsDoneToday: { date: todayIso(), count: 0 },
       syllabusDone: {}, // { topicId: "YYYY-MM-DD" }
+      baselineDiag: JSON.parse(JSON.stringify(DEFAULT_BASELINE)),
       sisuWeights: { CN: 4, MT: 3, RED: 3, LC: 2, CH: 1 },
       sisuGoal: 830,
-      simSliders: null, // { CN, MT, LC, CH, RED }
+      simSliders: { CN: 16, MT: 15, LC: 29, CH: 36, RED: 880 },
       essayLog: [] // [{ id, date, theme, c1, c2, c3, c4, c5, total, rewritten }]
     };
   }
@@ -143,11 +206,12 @@ window.ENEM_PLANNER = (() => {
       root.planner = {
         ...def,
         ...root.planner,
+        baselineDiag: root.planner.baselineDiag || def.baselineDiag,
         sisuWeights: { ...def.sisuWeights, ...(root.planner.sisuWeights || {}) },
         blockTimer: { ...def.blockTimer, ...(root.planner.blockTimer || {}) },
         reviewsDoneToday: root.planner.reviewsDoneToday || def.reviewsDoneToday,
         syllabusDone: root.planner.syllabusDone || {},
-        srsQueue: Array.isArray(root.planner.srsQueue) ? root.planner.srsQueue : [],
+        srsQueue: Array.isArray(root.planner.srsQueue) && root.planner.srsQueue.length ? root.planner.srsQueue : def.srsQueue,
         completedBlocks: Array.isArray(root.planner.completedBlocks) ? root.planner.completedBlocks : [],
         essayLog: Array.isArray(root.planner.essayLog) ? root.planner.essayLog : []
       };
@@ -483,26 +547,38 @@ window.ENEM_PLANNER = (() => {
   function renderSisuView(p, ctx) {
     const D = window.ENEM_DATA;
     const stats = ctx.computeAreaStats(ctx.activeSim);
+    const activeAnswered = stats.reduce((sum, st) => sum + st.answered, 0);
     const byArea = {};
     stats.forEach(st => { byArea[st.area.id] = st; });
-    const essayScore = ctx.getEssayTotal(ctx.activeSim) || (p.essayLog.length ? p.essayLog[p.essayLog.length - 1].total : 0);
+    const base = p.baselineDiag || DEFAULT_BASELINE;
+    const useActive = activeAnswered >= 30;
+
+    const essayFromSim = ctx.getEssayTotal(ctx.activeSim);
+    const essayFromLog = p.essayLog.length ? p.essayLog[p.essayLog.length - 1].total : 0;
+    const essayScore = essayFromLog || essayFromSim || base.areas.RED.score || 0;
+
+    const curAreas = {
+      CN: useActive ? { real: byArea.CN.realHits, total: byArea.CN.validTotal, fpo: byArea.CN.fpo, mid: byArea.CN.estScore.mid } : { real: base.areas.CN.real, total: base.areas.CN.total, fpo: base.areas.CN.fpo, mid: base.areas.CN.estMid },
+      MT: useActive ? { real: byArea.MT.realHits, total: byArea.MT.validTotal, fpo: byArea.MT.fpo, mid: byArea.MT.estScore.mid } : { real: base.areas.MT.real, total: base.areas.MT.total, fpo: base.areas.MT.fpo, mid: base.areas.MT.estMid },
+      LC: useActive ? { real: byArea.LC.realHits, total: byArea.LC.validTotal, fpo: byArea.LC.fpo, mid: byArea.LC.estScore.mid } : { real: base.areas.LC.real, total: base.areas.LC.total, fpo: base.areas.LC.fpo, mid: base.areas.LC.estMid },
+      CH: useActive ? { real: byArea.CH.realHits, total: byArea.CH.validTotal, fpo: byArea.CH.fpo, mid: byArea.CH.estScore.mid } : { real: base.areas.CH.real, total: base.areas.CH.total, fpo: base.areas.CH.fpo, mid: base.areas.CH.estMid }
+    };
 
     const curScores = {
-      CN: byArea.CN?.estScore?.mid || 500,
-      MT: byArea.MT?.estScore?.mid || 500,
-      LC: byArea.LC?.estScore?.mid || 500,
-      CH: byArea.CH?.estScore?.mid || 500,
+      CN: curAreas.CN.mid,
+      MT: curAreas.MT.mid,
+      LC: curAreas.LC.mid,
+      CH: curAreas.CH.mid,
       RED: essayScore || 600
     };
     const curWeighted = calcWeightedAvg(curScores, p.sisuWeights);
 
-    // Inicializa sliders com os acertos reais atuais se ainda não mexidos
     if (!p.simSliders) {
       p.simSliders = {
-        CN: Math.min(45, byArea.CN?.realHits || 16),
-        MT: Math.min(45, byArea.MT?.realHits || 15),
-        LC: Math.min(45, byArea.LC?.realHits || 29),
-        CH: Math.min(45, byArea.CH?.realHits || 36),
+        CN: Math.min(45, curAreas.CN.real),
+        MT: Math.min(45, curAreas.MT.real),
+        LC: Math.min(45, curAreas.LC.real),
+        CH: Math.min(45, curAreas.CH.real),
         RED: essayScore || 880
       };
     }
@@ -532,6 +608,26 @@ window.ENEM_PLANNER = (() => {
     `).join("");
 
     return `
+      <div class="card insight-card" style="margin-bottom:16px;">
+        <div class="card-header-row" style="margin-bottom:8px;">
+          <div>
+            <h3 style="margin:0;">📋 Diagnóstico Base Carregado: ${escapeHtml(useActive ? ctx.activeSim.title : `${base.title} (${base.date})`)}</h3>
+            <p class="muted" style="margin:2px 0 0;">${useActive ? "Lendo resultados ao vivo do simulado ativo." : "Resultados do seu diagnóstico ENEM 2026 já integrados ao Planejador Med."}</p>
+          </div>
+          <label class="btn btn-ghost btn-sm file-btn">
+            📄 Importar outro .MD
+            <input type="file" id="inputImportDiagMd" accept=".md,.txt" hidden />
+          </label>
+        </div>
+        <div class="exam-stats-strip" style="margin-bottom:0;">
+          <div class="stat-chip"><div class="label">Natureza (P${p.sisuWeights.CN})</div><div class="value" style="color:#10b981">${curAreas.CN.real}/${curAreas.CN.total}</div><div class="muted" style="margin:0;font-size:11px;">~${curAreas.CN.mid} • ${curAreas.CN.fpo} FPO</div></div>
+          <div class="stat-chip"><div class="label">Matemática (P${p.sisuWeights.MT})</div><div class="value" style="color:#f59e0b">${curAreas.MT.real}/${curAreas.MT.total}</div><div class="muted" style="margin:0;font-size:11px;">~${curAreas.MT.mid} • ${curAreas.MT.fpo} FPO</div></div>
+          <div class="stat-chip"><div class="label">Linguagens (P${p.sisuWeights.LC})</div><div class="value" style="color:#3b82f6">${curAreas.LC.real}/${curAreas.LC.total}</div><div class="muted" style="margin:0;font-size:11px;">~${curAreas.LC.mid} • ${curAreas.LC.fpo} FPO</div></div>
+          <div class="stat-chip"><div class="label">Humanas (P${p.sisuWeights.CH})</div><div class="value" style="color:#8b5cf6">${curAreas.CH.real}/${curAreas.CH.total}</div><div class="muted" style="margin:0;font-size:11px;">~${curAreas.CH.mid} • ${curAreas.CH.fpo} FPO</div></div>
+          <div class="stat-chip"><div class="label">Redação (P${p.sisuWeights.RED})</div><div class="value" style="color:#ec4899">${essayScore || "0*"}</div><div class="muted" style="margin:0;font-size:11px;">${essayScore ? "Avaliada" : "Marco Zero pendente"}</div></div>
+        </div>
+      </div>
+
       <div class="grid-2" style="margin-bottom:16px;">
         <div class="card">
           <div class="card-header-row" style="margin-bottom:8px;">
@@ -778,6 +874,32 @@ window.ENEM_PLANNER = (() => {
         ctx.scheduleSave();
         render(ctx);
       });
+    });
+
+    // Importar outro diagnostico-enem.md
+    container.querySelector("#inputImportDiagMd")?.addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = parseDiagnosisMarkdown(String(reader.result || ""));
+        if (!parsed) {
+          alert("Não foi possível reconhecer o formato de diagnostico-enem.md neste arquivo.");
+          return;
+        }
+        p.baselineDiag = parsed;
+        p.simSliders = {
+          CN: parsed.areas.CN.real,
+          MT: parsed.areas.MT.real,
+          LC: parsed.areas.LC.real,
+          CH: parsed.areas.CH.real,
+          RED: parsed.areas.RED.score || 880
+        };
+        ctx.scheduleSave();
+        alert(`✓ Diagnóstico "${parsed.title}" (${parsed.date}) importado com sucesso!`);
+        render(ctx);
+      };
+      reader.readAsText(file);
     });
 
     // Pesos SISU & Presets
