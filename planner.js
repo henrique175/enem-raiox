@@ -278,13 +278,20 @@ window.ENEM_PLANNER = (() => {
       const qData = getQuestionData(q, activeSim);
       const tag = ev.status === "fpo" ? "FPO" : ev.status === "alert" ? "Alerta C" : "Erro";
       const topicTxt = rev.topic || `Questão ${q}${qData?.sourceYear ? ` (ENEM ${qData.sourceYear})` : ""}`;
+      const refEd = activeSim.config.editionId === "mixed_all"
+        ? activeSim.mixedDeck?.items?.[q]?.editionId || null
+        : activeSim.config.editionId;
+      const refQ = activeSim.config.editionId === "mixed_all"
+        ? activeSim.mixedDeck?.items?.[q]?.origIndex || q
+        : q;
 
       p.srsQueue.push({
         id: "srs_" + Date.now() + "_" + q + "_" + Math.random().toString(36).slice(2, 5),
         area: area.id, title: `${topicTxt} • Q${q}`,
         note: `[${tag}] Sua: ${ev.resp?.ans || "-"} | Gab: ${ev.official || "?"}${rev.note ? ` — ${rev.note}` : ""}`,
         priority: ev.status === "fpo" || ev.status === "alert" ? 2 : 1,
-        stage: 0, dueDate: todayIso(), lastReviewed: null, source: srcKey
+        stage: 0, dueDate: todayIso(), lastReviewed: null, source: srcKey,
+        refEdition: refEd, refQ
       });
       existingKeys.add(srcKey);
       added++;
@@ -292,36 +299,62 @@ window.ENEM_PLANNER = (() => {
     return added;
   }
 
-  // ==================== MOTOR DO PRÉ-TESTE DE 5 QUESTÕES (ENEM 2024–2026 OFFLINE) ====================
-  async function loadPreTestQuestions(topic, ctx) {
+  // ==================== MOTOR DE QUESTÕES POR TÓPICO (TAGS EXATAS + FALLBACK) ====================
+  async function loadPreTestQuestions(topic, ctx, count = 5) {
     const areaMap = { LC: [6, 45], CH: [46, 90], CN: [91, 135], MT: [136, 180] };
     const meta = AREA_META[topic.area];
     if (!meta || !meta.examArea) return [];
     const [startQ, endQ] = areaMap[meta.examArea];
 
     const editions = ["local_2026", "local_2025", "local_2024"];
-    const candidates = [];
-    const kws = (topic.kw || []).map(normText);
-
     for (const edId of editions) {
-      let bank = ctx.loadedBanks[edId];
-      if (!bank) {
-        try { bank = await ctx.ensureQuestionBank(edId); } catch {}
-      }
-      if (!bank?.byKey) continue;
-      const yr = bank.year || Number(edId.replace("local_", ""));
-      for (let q = startQ; q <= endQ; q++) {
-        const qObj = bank.byKey[String(q)];
-        if (!qObj || !qObj.correctAlternative || qObj.correctAlternative === "ANULADA") continue;
-        const fullTxt = normText((qObj.context || "") + " " + (qObj.alternatives || []).map(a => a.text || "").join(" "));
-        const score = kws.reduce((acc, kw) => acc + (fullTxt.includes(kw) ? 1 : 0), 0);
-        candidates.push({ ...qObj, year: yr, origQ: q, matchScore: score, rand: Math.random() });
+      if (!ctx.loadedBanks[edId]) {
+        try { await ctx.ensureQuestionBank(edId); } catch {}
       }
     }
 
-    // Prioriza questões com maior aderência de palavras-chave ao tópico + aleatoriedade entre empates
-    candidates.sort((a, b) => (b.matchScore - a.matchScore) || (a.rand - b.rand));
-    return candidates.slice(0, 5);
+    const picked = [];
+    const used = new Set();
+
+    // 1. Primeiro usa o mapeamento pré-classificado exato (question_tags.js)
+    const exactRefs = (window.ENEM_QUESTION_TAGS && window.ENEM_QUESTION_TAGS[topic.id]) || [];
+    const shuffledExact = exactRefs.slice().sort(() => Math.random() - 0.5);
+    for (const [edId, qNum] of shuffledExact) {
+      if (picked.length >= count) break;
+      const bank = ctx.loadedBanks[edId];
+      const qObj = bank?.byKey?.[String(qNum)];
+      if (!qObj || !qObj.correctAlternative || qObj.correctAlternative === "ANULADA") continue;
+      const key = `${edId}:${qNum}`;
+      if (used.has(key)) continue;
+      used.add(key);
+      picked.push({ ...qObj, year: bank.year || Number(edId.replace("local_", "")), origQ: qNum });
+    }
+
+    // 2. Se precisar completar até count, usa fallback por palavras-chave na mesma área
+    if (picked.length < count) {
+      const kws = (topic.kw || []).map(normText);
+      const fallback = [];
+      for (const edId of editions) {
+        const bank = ctx.loadedBanks[edId];
+        if (!bank?.byKey) continue;
+        const yr = bank.year || Number(edId.replace("local_", ""));
+        for (let q = startQ; q <= endQ; q++) {
+          const key = `${edId}:${q}`;
+          if (used.has(key)) continue;
+          const qObj = bank.byKey[String(q)];
+          if (!qObj || !qObj.correctAlternative || qObj.correctAlternative === "ANULADA") continue;
+          const fullTxt = normText((qObj.context || "") + " " + (qObj.alternatives || []).map(a => a.text || "").join(" "));
+          const score = kws.reduce((acc, kw) => acc + (fullTxt.includes(kw) ? 1 : 0), 0);
+          fallback.push({ ...qObj, year: yr, origQ: q, matchScore: score, rand: Math.random() });
+        }
+      }
+      fallback.sort((a, b) => (b.matchScore - a.matchScore) || (a.rand - b.rand));
+      for (const item of fallback) {
+        if (picked.length >= count) break;
+        picked.push(item);
+      }
+    }
+    return picked;
   }
 
   function calcWeightedAvg(scores, weights) {
@@ -352,7 +385,7 @@ window.ENEM_PLANNER = (() => {
     let bodyHtml = "";
     if (p.subTab === "today") bodyHtml = renderTodayView(p);
     else if (p.subTab === "cycle") bodyHtml = renderCycleView(p);
-    else if (p.subTab === "progress") bodyHtml = renderProgressView(p);
+    else if (p.subTab === "progress") bodyHtml = renderProgressView(p, ctx);
     else bodyHtml = renderSisuView(p, ctx);
 
     const modalHtml = studyState ? renderStudyModal(p, ctx) : "";
@@ -414,8 +447,8 @@ window.ENEM_PLANNER = (() => {
 
       contentHtml = `
         <div class="card-header-row" style="margin-bottom:8px;">
-          <span class="badge badge-blue">Questão ${studyState.qIdx + 1}/5 • ENEM ${q.year} (Q${q.origQ})</span>
-          <button class="btn btn-ghost btn-sm" id="btnSkipPreTest">⏭ Pular para aulas</button>
+          <span class="badge badge-blue">Questão ${studyState.qIdx + 1}/${studyState.questions.length} • ENEM ${q.year} (Q${q.origQ})</span>
+          <button class="btn btn-ghost btn-sm" id="btnSkipPreTest">⏭ ${studyState.mode === "srs" ? "Fechar" : "Pular para aulas"}</button>
         </div>
         <div class="q-stem" style="max-height:260px;overflow-y:auto;">${stemHtml}</div>
         <div class="alt-list">${altsHtml}</div>
@@ -425,7 +458,7 @@ window.ENEM_PLANNER = (() => {
               ${studyState.chosen === q.correctAlternative ? "✓ Acertou!" : `✕ Gabarito: ${q.correctAlternative}`}
             </span>
             <button class="btn btn-primary btn-sm" id="btnNextPreQ">
-              ${studyState.qIdx < studyState.questions.length - 1 ? "Próxima →" : "Ver Resultado & Aulas →"}
+              ${studyState.qIdx < studyState.questions.length - 1 ? "Próxima →" : (studyState.mode === "srs" ? "Concluir Revisão ✓" : "Ver Resultado & Aulas →")}
             </button>
           </div>
         ` : ""}
@@ -460,7 +493,7 @@ window.ENEM_PLANNER = (() => {
         ${verdictHtml}
         <div class="lessons-list">${lessonsHtml}</div>
         <div class="btn-row" style="margin-top:14px;justify-content:space-between;">
-          ${m.examArea ? `<button class="btn btn-ghost btn-sm" id="btnRedoPreTest">⚡ Refazer 5 Questões</button>` : `<span></span>`}
+          ${m.examArea ? `<div class="btn-row"><button class="btn btn-ghost btn-sm" id="btnRedoPreTest">⚡ 5q Pré-Teste</button><button class="btn btn-primary btn-sm" id="btnStartList15">📝 Lista 15q</button></div>` : `<span></span>`}
           <button class="btn ${isDone ? "btn-ghost" : "btn-success"} btn-sm" id="btnMarkTopicDoneModal">
             ${isDone ? "✓ Já concluído" : "✓ Concluir Tópico (+1d Revisão)"}
           </button>
@@ -517,7 +550,10 @@ window.ENEM_PLANNER = (() => {
               <button class="btn srs-btn-easy" data-srs-rate="easy" data-srs-id="${card.id}">🟢 Fácil<br/><small>14–45d</small></button>
             </div>
           ` : `
-            <button class="btn btn-primary btn-sm" id="btnRevealSrs" data-srs-id="${card.id}" style="margin-top:8px;">👁 Revelar</button>
+            <div class="btn-row" style="margin-top:8px;">
+              <button class="btn btn-primary btn-sm" id="btnRevealSrs" data-srs-id="${card.id}">👁 Revelar</button>
+              ${card.refEdition && card.refQ ? `<button class="btn btn-ghost btn-sm" id="btnRedoSrsQuestion" data-srs-id="${card.id}">📝 Refazer Questão</button>` : ""}
+            </div>
           `}
         </div>
       `;
@@ -636,12 +672,30 @@ window.ENEM_PLANNER = (() => {
     `;
   }
 
-  // ==================== SUB-ABA 3: DESENVOLVIMENTO (EDITAL POR ÁREA + JÁ VISTAS + STREAK + MEMÓRIA) ====================
-  function renderProgressView(p) {
+  // ==================== SUB-ABA 3: DESENVOLVIMENTO (EDITAL POR ÁREA + CURVA SVG + STREAK + MEMÓRIA) ====================
+  function renderProgressView(p, ctx) {
     const totalTopics = SYLLABUS_WAVES.length;
     const doneCount = Object.keys(p.syllabusDone || {}).length;
     const pctTotal = Math.round((doneCount / totalTopics) * 100);
     const totalHours = (p.completedBlocks || []).length;
+
+    // Pontos para Curva SVG de Evolução até 830+
+    const base = p.baselineDiag || DEFAULT_BASELINE;
+    const baseWeighted = calcWeightedAvg({
+      CN: base.areas.CN.estMid, MT: base.areas.MT.estMid, LC: base.areas.LC.estMid,
+      CH: base.areas.CH.estMid, RED: base.areas.RED.score || 700
+    }, p.sisuWeights);
+    const evoPoints = [{ label: base.date.slice(0, 5), value: baseWeighted }];
+    (ctx.root?.simulations || []).forEach((sItem, i) => {
+      const stList = ctx.computeAreaStats(sItem);
+      const ansSum = stList.reduce((a, b) => a + b.answered, 0);
+      if (ansSum < 30) return;
+      const byA = {}; stList.forEach(x => { byA[x.area.id] = x.estScore.mid; });
+      const redV = ctx.getEssayTotal(sItem) || base.areas.RED.score || 700;
+      const wVal = calcWeightedAvg({ CN: byA.CN, MT: byA.MT, LC: byA.LC, CH: byA.CH, RED: redV }, p.sisuWeights);
+      evoPoints.push({ label: `Sim ${i + 1}`, value: wVal });
+    });
+    const evoSvgHtml = window.ENEM_UI ? window.ENEM_UI.renderEvolutionSvg(evoPoints, p.sisuGoal || 830) : "";
 
     const preEntries = Object.values(p.preTests || {});
     const preAvg = preEntries.length
@@ -744,6 +798,11 @@ window.ENEM_PLANNER = (() => {
             <div><span>🟢 Dominados</span><strong>${srsMastered}</strong> <small class="muted">(21 a 45 dias)</small></div>
           </div>
         </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="margin:0 0 8px;">Curva de Evolução — Média Ponderada até ${p.sisuGoal || 830}+</h3>
+        ${evoSvgHtml}
       </div>
 
       <div class="card-header-row" style="margin-bottom:10px;">
@@ -944,32 +1003,58 @@ window.ENEM_PLANNER = (() => {
     });
     container.querySelector("#btnSkipPreTest")?.addEventListener("click", () => {
       if (!studyState) return;
+      if (studyState.mode === "srs") { studyState = null; render(ctx); return; }
       studyState.step = "lessons";
       render(ctx);
     });
-    container.querySelector("#btnStartPreTest")?.addEventListener("click", async () => {
+    const runTopicQuiz = async (qty) => {
       if (!studyState) return;
       const topic = SYLLABUS_WAVES.find(x => x.id === studyState.topicId);
       studyState.loading = true;
       render(ctx);
-      const qs = await loadPreTestQuestions(topic, ctx);
+      const qs = await loadPreTestQuestions(topic, ctx, qty);
       if (!qs.length) {
         studyState.loading = false;
         studyState.step = "lessons";
+        window.ENEM_UI?.toast("Sem questões disponíveis offline para este tópico.", "info");
         render(ctx);
         return;
       }
       studyState.loading = false;
+      studyState.mode = qty === 15 ? "list15" : "pre5";
       studyState.questions = qs;
       studyState.qIdx = 0;
       studyState.chosen = null;
       studyState.hits = 0;
       studyState.step = "quiz";
       render(ctx);
-    });
+    };
+    container.querySelector("#btnStartPreTest")?.addEventListener("click", () => runTopicQuiz(5));
+    container.querySelector("#btnStartList15")?.addEventListener("click", () => runTopicQuiz(15));
     container.querySelector("#btnRedoPreTest")?.addEventListener("click", () => {
       if (!studyState) return;
       studyState.step = "gate";
+      render(ctx);
+    });
+    // Refazer Questão Original direto da Revisão Espaçada
+    container.querySelector("#btnRedoSrsQuestion")?.addEventListener("click", async e => {
+      const id = e.currentTarget.dataset.srsId;
+      const card = p.srsQueue.find(x => x.id === id);
+      if (!card || !card.refEdition || !card.refQ) return;
+      let bank = ctx.loadedBanks[card.refEdition];
+      if (!bank) {
+        try { bank = await ctx.ensureQuestionBank(card.refEdition); } catch {}
+      }
+      const qObj = bank?.byKey?.[String(card.refQ)] || bank?.byKey?.[`${card.refQ}_ingles`];
+      if (!qObj) { window.ENEM_UI?.toast("Questão original indisponível offline.", "error"); return; }
+      studyState = {
+        topicId: SYLLABUS_WAVES[0].id,
+        mode: "srs",
+        step: "quiz",
+        loading: false,
+        questions: [{ ...qObj, year: bank.year || "", origQ: card.refQ }],
+        qIdx: 0, chosen: null, hits: 0
+      };
       render(ctx);
     });
     container.querySelectorAll("[data-pre-ans]").forEach(btn => {
@@ -987,8 +1072,14 @@ window.ENEM_PLANNER = (() => {
       if (studyState.qIdx < studyState.questions.length - 1) {
         studyState.qIdx++;
         studyState.chosen = null;
+      } else if (studyState.mode === "srs") {
+        window.ENEM_UI?.toast(studyState.hits ? "✓ Acertou na revisão! Agora avalie abaixo." : "Revise a anotação e marque Errei (+1d).", studyState.hits ? "success" : "info");
+        studyState = null;
       } else {
-        p.preTests[studyState.topicId] = { score: studyState.hits, total: studyState.questions.length, date: todayIso() };
+        if (studyState.mode === "pre5" || !p.preTests[studyState.topicId]) {
+          p.preTests[studyState.topicId] = { score: studyState.hits, total: studyState.questions.length, date: todayIso() };
+        }
+        window.ENEM_UI?.toast(`Concluído: ${studyState.hits}/${studyState.questions.length} acertos!`, "success");
         studyState.step = "lessons";
         ctx.scheduleSave();
       }
@@ -1028,7 +1119,7 @@ window.ENEM_PLANNER = (() => {
     container.querySelector("#btnImportSimErrors")?.addEventListener("click", () => {
       const added = importErrorsFromActiveSim(ctx);
       ctx.scheduleSave();
-      alert(added > 0 ? `✓ ${added} erro(s)/FPO(s) importados!` : "Nenhum erro ou FPO novo neste simulado.");
+      window.ENEM_UI?.toast(added > 0 ? `✓ ${added} erro(s)/FPO(s) importados!` : "Nenhum erro novo neste simulado.", added > 0 ? "success" : "info");
       render(ctx);
     });
 
@@ -1062,8 +1153,11 @@ window.ENEM_PLANNER = (() => {
       render(ctx);
     });
 
-    container.querySelector("#btnSimuladoSub3")?.addEventListener("click", () => {
-      if (!confirm("Registrar Simulado Quinzenal (3h) dentro das 20h e avançar 3 blocos?")) return;
+    container.querySelector("#btnSimuladoSub3")?.addEventListener("click", async () => {
+      const ok = window.ENEM_UI
+        ? await window.ENEM_UI.confirmDialog({ title: "Simulado Quinzenal (3h)", message: "Registrar Simulado de 3h dentro das 20h semanais e avançar 3 blocos do ciclo?", okText: "Registrar" })
+        : confirm("Registrar Simulado Quinzenal (3h) dentro das 20h e avançar 3 blocos?");
+      if (!ok) return;
       for (let i = 0; i < 3; i++) {
         const cur = CYCLE_BLOCKS[p.cycleIndex % CYCLE_BLOCKS.length];
         p.completedBlocks.push({ blockId: cur.id, area: "SIM", date: todayIso(), iso: new Date().toISOString() });
@@ -1071,6 +1165,7 @@ window.ENEM_PLANNER = (() => {
         if (p.cycleIndex >= CYCLE_BLOCKS.length) { p.cycleIndex = 0; p.cycleLap = (p.cycleLap || 1) + 1; }
       }
       ctx.scheduleSave();
+      window.ENEM_UI?.toast("✓ Simulado de 3h registrado no ciclo!", "success");
       render(ctx);
     });
 

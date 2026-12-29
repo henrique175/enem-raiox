@@ -1046,6 +1046,7 @@
       const r = s.responses[q] || {};
       if (filter === "blank" && r.ans) continue;
       if (filter === "flagged" && !r.flagged) continue;
+      if (filter === "secondPass" && !r.secondPass) continue;
       if (filter === "D" && r.conf !== "D") continue;
       if (filter === "X" && r.conf !== "X") continue;
       qList.push(q);
@@ -1091,15 +1092,20 @@
         ? `<div class="q-command">${escapeHtml(qData.alternativesIntroduction)}</div>`
         : "";
 
+      const eliminated = Array.isArray(r.eliminated) ? r.eliminated : [];
       const altsHtml = (qData.alternatives || []).map(alt => {
         const imgHtml = isAllowedImageUrl(alt.file)
           ? `<img class="alt-img" src="${alt.file}" alt="Alternativa ${alt.letter}" loading="lazy" />`
           : "";
+        const isElim = eliminated.includes(alt.letter);
         return `
-          <button class="alt-card ${r.ans === alt.letter ? "selected" : ""}" data-ans="${alt.letter}">
-            <span class="alt-letter">${alt.letter}</span>
-            <div class="alt-body">${escapeHtml(alt.text)}${imgHtml}</div>
-          </button>
+          <div class="alt-row-wrap">
+            <button class="alt-card ${r.ans === alt.letter ? "selected" : ""} ${isElim ? "eliminated" : ""}" data-ans="${alt.letter}">
+              <span class="alt-letter">${alt.letter}</span>
+              <div class="alt-body">${escapeHtml(alt.text)}${imgHtml}</div>
+            </button>
+            <button class="alt-elim-btn ${isElim ? "active" : ""}" data-elim="${alt.letter}" title="Riscar/eliminar alternativa ${alt.letter}">✕</button>
+          </div>
         `;
       }).join("");
 
@@ -1137,11 +1143,16 @@
         <div class="focus-header">
           <div>
             <div class="focus-qnum">${qData ? escapeHtml(qData.title) : `Questão ${q}`}</div>
-            <span class="muted" style="margin:0;color:${area.color}">${area.name} ${r.extraTime ? "• Tempo Extra" : ""}</span>
+            <span class="muted" style="margin:0;color:${area.color}">${area.name} ${r.extraTime ? "• Tempo Extra" : ""}${r.secondPass ? " • 2ª Passada" : ""}</span>
           </div>
-          <button class="btn btn-ghost btn-sm ${r.flagged ? "active-toggle" : ""}" id="btnFocusFlag">
-            ${r.flagged ? "⚑ Marcada" : "⚐ Revisar"}
-          </button>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-sm ${r.secondPass ? "active-toggle" : ""}" id="btnSecondPass" title="Pular difícil para 2ª passada (protege a TRI)">
+              ${r.secondPass ? "⏭ 2ª Pass." : "⏭ Pular"}
+            </button>
+            <button class="btn btn-ghost btn-sm ${r.flagged ? "active-toggle" : ""}" id="btnFocusFlag">
+              ${r.flagged ? "⚑ Marcada" : "⚐ Revisar"}
+            </button>
+          </div>
         </div>
 
         ${questionBodyHtml}
@@ -1164,6 +1175,55 @@
         renderExamTab();
       });
     });
+
+    // Riscar / Eliminar alternativa (técnica de prova ENEM)
+    container.querySelectorAll(".alt-elim-btn").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const letter = btn.dataset.elim;
+        const curR = s.responses[q] || {};
+        const arr = Array.isArray(curR.eliminated) ? curR.eliminated.slice() : [];
+        const pos = arr.indexOf(letter);
+        if (pos >= 0) arr.splice(pos, 1);
+        else arr.push(letter);
+        curR.eliminated = arr;
+        s.responses[q] = curR;
+        scheduleSave();
+        renderExamTab();
+      });
+    });
+
+    // Modo 2 Passadas (protege a TRI)
+    document.getElementById("btnSecondPass")?.addEventListener("click", () => {
+      const curR = s.responses[q] || {};
+      curR.secondPass = !curR.secondPass;
+      s.responses[q] = curR;
+      if (curR.secondPass && idx < qList.length - 1) {
+        s.focusQ = qList[idx + 1];
+        window.ENEM_UI?.toast(`Q${q} enviada para 2ª Passada (TRI protegida)`, "info");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      scheduleSave();
+      renderExamTab();
+    });
+
+    // Swipe horizontal no celular para navegar entre questões
+    const fCard = container.querySelector(".focus-card");
+    if (fCard) {
+      let tx = 0, ty = 0;
+      fCard.addEventListener("touchstart", e => {
+        if (e.touches.length === 1) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }
+      }, { passive: true });
+      fCard.addEventListener("touchend", e => {
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - tx;
+        const dy = e.changedTouches[0].clientY - ty;
+        if (Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+          if (dx < 0 && idx < qList.length - 1) { s.focusQ = qList[idx + 1]; scheduleSave(); renderExamTab(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+          else if (dx > 0 && idx > 0) { s.focusQ = qList[idx - 1]; scheduleSave(); renderExamTab(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+        }
+      }, { passive: true });
+    }
 
     container.querySelectorAll(".focus-conf-btn").forEach(btn => {
       btn.addEventListener("click", () => {

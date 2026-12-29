@@ -1,14 +1,16 @@
-// Service Worker v4.4 — Inclui sub-aba Desenvolvimento (mapa completo por área, streak 14d e memória SRS)
-const CACHE_NAME = "enem-raiox-v4.4";
+// Service Worker v5.0 — UX nativa (ui-ux.js), tags exatas (question_tags.js), Riscar X, 2ª Passada, Listas 15q e Gráfico SVG
+const CACHE_NAME = "enem-raiox-v5.0";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.4",
-  "./data.js?v=4.3",
-  "./db.js?v=4.3",
-  "./lessons.js?v=4.3",
-  "./planner.js?v=4.4",
-  "./app.js?v=4.3",
+  "./styles.css?v=5.0",
+  "./data.js?v=5.0",
+  "./db.js?v=5.0",
+  "./ui-ux.js?v=5.0",
+  "./question_tags.js?v=5.0",
+  "./lessons.js?v=5.0",
+  "./planner.js?v=5.0",
+  "./app.js?v=5.0",
   "./banks/enem2026.json",
   "./banks/enem2025.json",
   "./banks/enem2024.json",

@@ -619,6 +619,36 @@ details.clean-fold[open] summary::after { content: "▴"; }
 .dev-areas-stack { display: grid; gap: 10px; }
 .dev-area-card { padding: 14px 16px; }
 
+/* ENEM Raio-X v5.0: Toasts, Zoom, Riscar Alternativas e Gráfico SVG */
+.enem-toast {
+  position: fixed; left: 50%; bottom: calc(82px + var(--safe-bottom)); z-index: 220;
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+  padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: #0f172a; color: #fff; border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.35); transition: opacity 0.2s, transform 0.2s;
+  max-width: 90vw; text-align: center;
+}
+.enem-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.enem-toast.toast-success { background: #065f46; border-color: #10b981; }
+.enem-toast.toast-error { background: #7f1d1d; border-color: #ef4444; }
+
+.zoom-backdrop { background: rgba(0, 0, 0, 0.92); display: flex; flex-direction: column; padding: 12px; }
+.zoom-toolbar { display: flex; gap: 8px; align-items: center; justify-content: center; margin-bottom: 10px; z-index: 2; }
+.zoom-stage { flex: 1; width: 100%; overflow: auto; display: grid; place-items: center; }
+.zoom-stage img { max-width: 96%; max-height: 82vh; background: #fff; border-radius: 8px; padding: 4px; transition: transform 0.16s ease; transform-origin: center center; }
+
+.alt-row-wrap { display: flex; align-items: stretch; gap: 6px; }
+.alt-row-wrap .alt-card { flex: 1; }
+.alt-card.eliminated { opacity: 0.44; text-decoration: line-through; }
+.alt-elim-btn {
+  width: 34px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.alt-elim-btn.active { background: rgba(239, 68, 68, 0.18); color: var(--danger); border-color: var(--danger); }
+
+.evo-svg { width: 100%; height: auto; display: block; color: var(--text); }
+.q-stem img { cursor: zoom-in; }
+
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: grid !important; }

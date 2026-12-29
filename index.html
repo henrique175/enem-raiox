@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>ENEM Raio-X — App Diagnóstico & Plano de Estudos</title>
-  <link rel="stylesheet" href="styles.css?v=4.4" />
+  <link rel="stylesheet" href="styles.css?v=5.0" />
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
       <div>
         <div class="brand-title-row">
           <h1>ENEM Raio-X</h1>
-          <span class="version-pill">v4.4</span>
+          <span class="version-pill">v5.0</span>
           <span class="save-pill" id="saveIndicator">✓ Salvo</span>
         </div>
         <p class="subtitle" id="activeSimLabel">Carregando simulado...</p>
@@ -239,6 +239,7 @@
           <select id="filterQuestions">
             <option value="all">Todas</option>
             <option value="blank">Em branco</option>
+            <option value="secondPass">2ª Passada (Puladas)</option>
             <option value="flagged">Marcadas (⚑)</option>
             <option value="D">Dúvidas (D)</option>
             <option value="X">Chutes (X)</option>
@@ -448,10 +449,12 @@
     <button class="bnav-btn" data-tab="planner"><span class="bnav-ico">🎯</span><span>Plano</span></button>
   </nav>
 
-  <script src="data.js?v=4.3"></script>
-  <script src="db.js?v=4.3"></script>
-  <script src="lessons.js?v=4.3"></script>
-  <script src="planner.js?v=4.4"></script>
-  <script src="app.js?v=4.3"></script>
+  <script src="data.js?v=5.0"></script>
+  <script src="db.js?v=5.0"></script>
+  <script src="ui-ux.js?v=5.0"></script>
+  <script src="question_tags.js?v=5.0"></script>
+  <script src="lessons.js?v=5.0"></script>
+  <script src="planner.js?v=5.0"></script>
+  <script src="app.js?v=5.0"></script>
 </body>
 </html>
