@@ -1,8 +1,13 @@
-# ENEM Raio-X (v3.3) — Simulado Diagnóstico & Plano de Estudos (PWA)
+# ENEM Raio-X (v4.0) — Simulado Diagnóstico & Planejador Med (PWA)
 
-Aplicativo web instalável (PWA) mobile-first para aplicar simulados diagnósticos do ENEM, responder questão por questão dentro do próprio app, detectar falsos positivos, classificar causas de erro e gerar um plano de estudos priorizado.
+Aplicativo web instalável (PWA) mobile-first para aplicar simulados diagnósticos do ENEM, responder questão por questão dentro do próprio app, detectar falsos positivos, classificar causas de erro e executar um **Planejador de Estudos Foco Medicina** completo e simples.
 
 ## Funcionalidades principais
+- **🎯 Planejador Med (Aba 6 — Ciclo Atômico + Revisão Espaçada + SISU):**
+  - **Tela `Hoje` (Zero Decisão):** fila de Revisão Espaçada com **3 botões** (`Errei / Bom / Fácil`) e **Escudo Anti-Culpa** (teto de 8 itens/dia priorizando FPOs e CN/MT) + **Próximo Bloco de 1h00** do Ciclo Atômico de 20 blocos (20,0h/sem) com cronômetro regressivo.
+  - **Integração 1-Clique com o Diagnóstico:** importa automaticamente erros (`LAC/INT/OPE/TMP`) e **Falsos Positivos (FPO)** do simulado ativo para a fila espaçada.
+  - **Trilha das 3 Ondas:** checklist de conteúdos essenciais (Onda 1 Base, Onda 2 Competitivo, Onda 3 830+) que agenda revisões automaticamente ao concluir.
+  - **Simulador de Pesos SISU (Medicina) & Diário de Redação:** pesos editáveis (`4/3/3/2/1` padrão Medicina ou média simples), sliders de projeção de média ponderada até 830+ e registro semanal de Redação (C1–C5 + reescrita).
 - **🎲 Simulado Misto Aleatório Estratificado (Multi-Provas):**
   - Sorteia questões reais de múltiplas edições (**ENEM 2026 + 2025 + 2024 offline** e, opcionalmente, **2020–2023**) de forma **estratificada e balanceada** por área, idioma (Q1–Q5) e ano.
   - Exclui automaticamente questões anuladas e prioriza **questões inéditas** (evitando repetir itens já respondidos em simulados anteriores).

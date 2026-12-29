@@ -732,6 +732,19 @@
     if (tabId === "essay") renderEssayTab();
     if (tabId === "review") renderReviewTab();
     if (tabId === "dashboard") renderDashboardTab();
+    if (tabId === "planner" && window.ENEM_PLANNER) {
+      window.ENEM_PLANNER.render({
+        root,
+        activeSim: sim(),
+        scheduleSave,
+        evaluateQuestion,
+        getAreaForQuestion,
+        getQuestionData,
+        getTotalQuestions,
+        computeAreaStats,
+        getEssayTotal
+      });
+    }
     tickTimers();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -2265,6 +2278,7 @@
       }
     }
 
+    if (window.ENEM_PLANNER) window.ENEM_PLANNER.ensurePlanner(root);
     bindEvents();
     initUI();
   }

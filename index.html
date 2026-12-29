@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>ENEM Raio-X — App Diagnóstico & Plano de Estudos</title>
-  <link rel="stylesheet" href="styles.css?v=3.3" />
+  <link rel="stylesheet" href="styles.css?v=4.0" />
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
       <div>
         <div class="brand-title-row">
           <h1>ENEM Raio-X</h1>
-          <span class="version-pill">v3.3</span>
+          <span class="version-pill">v4.0</span>
           <span class="save-pill" id="saveIndicator">✓ Salvo</span>
         </div>
         <p class="subtitle" id="activeSimLabel">Carregando simulado...</p>
@@ -66,6 +66,7 @@
     <button class="tab" data-tab="essay">3. Redação (C1–C5)</button>
     <button class="tab" data-tab="review">4. Conferência & Erros</button>
     <button class="tab" data-tab="dashboard">5. Diagnóstico & Plano</button>
+    <button class="tab" data-tab="planner">6. Planejador Med</button>
   </nav>
 
   <main class="container">
@@ -405,6 +406,11 @@
         <div id="timingReport" style="overflow-x:auto;"></div>
       </div>
     </section>
+
+    <!-- ==================== ABA 6: PLANEJADOR MED (CICLO + SRS + SISU) ==================== -->
+    <section class="panel" id="tab-planner">
+      <div id="plannerRoot"></div>
+    </section>
   </main>
 
   <!-- Modal de Backup Seguro -->
@@ -438,11 +444,13 @@
     <button class="bnav-btn" data-tab="exam"><span class="bnav-ico">⏱</span><span>Prova</span></button>
     <button class="bnav-btn" data-tab="essay"><span class="bnav-ico">✍</span><span>Redação</span></button>
     <button class="bnav-btn" data-tab="review"><span class="bnav-ico">✓</span><span>Erros</span></button>
-    <button class="bnav-btn" data-tab="dashboard"><span class="bnav-ico">📊</span><span>Diagnóstico</span></button>
+    <button class="bnav-btn" data-tab="dashboard"><span class="bnav-ico">📊</span><span>Diagn.</span></button>
+    <button class="bnav-btn" data-tab="planner"><span class="bnav-ico">🎯</span><span>Plano</span></button>
   </nav>
 
-  <script src="data.js?v=3.3.1"></script>
-  <script src="db.js?v=3.3.1"></script>
-  <script src="app.js?v=3.3.1"></script>
+  <script src="data.js?v=4.0"></script>
+  <script src="db.js?v=4.0"></script>
+  <script src="planner.js?v=4.0"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>
