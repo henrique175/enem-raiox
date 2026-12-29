@@ -111,6 +111,7 @@ window.ENEM_PLANNER = (() => {
 
   let uiRevealedId = null;
   let waveFilter = 1;
+  let devFilter = "all"; // "all" | "done" | "pending"
   let timerTickHandle = null;
   // Estado efêmero do Modal de Estudo (Pré-Teste 5q + Aulas)
   let studyState = null; // { topicId, step: "gate"|"quiz"|"lessons", loading: false, questions: [], qIdx: 0, chosen: null, hits: 0 }
@@ -343,6 +344,7 @@ window.ENEM_PLANNER = (() => {
       <div class="planner-subnav">
         <button class="seg-btn ${p.subTab === "today" ? "active" : ""}" data-subtab="today">🎯 Hoje</button>
         <button class="seg-btn ${p.subTab === "cycle" ? "active" : ""}" data-subtab="cycle">🔁 Ciclo & Trilha</button>
+        <button class="seg-btn ${p.subTab === "progress" ? "active" : ""}" data-subtab="progress">📈 Desenvolvimento</button>
         <button class="seg-btn ${p.subTab === "sisu" ? "active" : ""}" data-subtab="sisu">🎓 Metas & SISU</button>
       </div>
     `;
@@ -350,6 +352,7 @@ window.ENEM_PLANNER = (() => {
     let bodyHtml = "";
     if (p.subTab === "today") bodyHtml = renderTodayView(p);
     else if (p.subTab === "cycle") bodyHtml = renderCycleView(p);
+    else if (p.subTab === "progress") bodyHtml = renderProgressView(p);
     else bodyHtml = renderSisuView(p, ctx);
 
     const modalHtml = studyState ? renderStudyModal(p, ctx) : "";
@@ -633,7 +636,132 @@ window.ENEM_PLANNER = (() => {
     `;
   }
 
-  // ==================== SUB-ABA 3: METAS & SISU (LIMPA) ====================
+  // ==================== SUB-ABA 3: DESENVOLVIMENTO (EDITAL POR ÁREA + JÁ VISTAS + STREAK + MEMÓRIA) ====================
+  function renderProgressView(p) {
+    const totalTopics = SYLLABUS_WAVES.length;
+    const doneCount = Object.keys(p.syllabusDone || {}).length;
+    const pctTotal = Math.round((doneCount / totalTopics) * 100);
+    const totalHours = (p.completedBlocks || []).length;
+
+    const preEntries = Object.values(p.preTests || {});
+    const preAvg = preEntries.length
+      ? (preEntries.reduce((s, x) => s + (x.score || 0), 0) / preEntries.length).toFixed(1)
+      : null;
+
+    // Mapa de consistência dos últimos 14 dias
+    const activeDates = new Set((p.completedBlocks || []).map(b => b.date));
+    const days14 = [];
+    for (let i = 13; i >= 0; i--) {
+      const iso = addDaysIso(-i);
+      const count = (p.completedBlocks || []).filter(b => b.date === iso).length;
+      days14.push({ iso, label: iso.slice(8, 10) + "/" + iso.slice(5, 7), count, active: activeDates.has(iso) });
+    }
+    const active14Count = days14.filter(d => d.active).length;
+
+    // Saúde da Memória (SRS)
+    const srsLearning = p.srsQueue.filter(x => (x.stage || 0) === 0).length;
+    const srsConsolidating = p.srsQueue.filter(x => (x.stage || 0) >= 1 && (x.stage || 0) <= 2).length;
+    const srsMastered = p.srsQueue.filter(x => (x.stage || 0) >= 3).length;
+
+    // Planejamento completo dividido por cada área
+    const areaOrder = ["MT", "FIS", "QUI", "BIO", "RED", "LC", "CH"];
+    const areaCardsHtml = areaOrder.map(areaKey => {
+      const meta = AREA_META[areaKey];
+      const allInArea = SYLLABUS_WAVES.filter(t => t.area === areaKey);
+      const doneInArea = allInArea.filter(t => p.syllabusDone[t.id]).length;
+      const pctArea = allInArea.length ? Math.round((doneInArea / allInArea.length) * 100) : 0;
+      const hoursArea = (p.completedBlocks || []).filter(b => b.area === areaKey).length;
+
+      const filtered = allInArea.filter(t => {
+        if (devFilter === "done") return Boolean(p.syllabusDone[t.id]);
+        if (devFilter === "pending") return !p.syllabusDone[t.id];
+        return true;
+      });
+      if (!filtered.length) return "";
+
+      const rowsHtml = filtered.map(t => {
+        const doneDate = p.syllabusDone[t.id];
+        const pre = p.preTests?.[t.id];
+        const srsItem = p.srsQueue.find(x => x.source === `syl:${t.id}`);
+        const srsTag = srsItem ? `<span class="muted" style="font-size:11px;margin:0;">🔁 ${srsItem.dueDate.slice(8,10)}/${srsItem.dueDate.slice(5,7)}</span>` : "";
+        return `
+          <div class="syllabus-row ${doneDate ? "done" : ""}">
+            <input type="checkbox" class="cb-syllabus" data-topic-id="${t.id}" ${doneDate ? "checked" : ""} />
+            <span class="badge badge-gray" style="min-width:30px;text-align:center;">O${t.wave}</span>
+            <span style="flex:1;">${escapeHtml(t.title)}</span>
+            ${doneDate ? `<span class="badge badge-green">✓ ${doneDate.slice(8,10)}/${doneDate.slice(5,7)}</span>` : ""}
+            ${pre ? `<span class="badge ${pre.score >= 4 ? "badge-green" : pre.score >= 2 ? "badge-amber" : "badge-red"}">${pre.score}/5</span>` : ""}
+            ${srsTag}
+            <button class="btn btn-ghost btn-sm" data-open-study="${t.id}">▶</button>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <details class="card clean-fold dev-area-card" style="border-left:4px solid ${meta.color};" ${devFilter !== "all" || areaKey === "MT" ? "open" : ""}>
+          <summary>
+            <div style="flex:1;min-width:0;padding-right:10px;">
+              <div class="card-header-row" style="margin-bottom:5px;">
+                <strong>${meta.name}</strong>
+                <span class="muted" style="margin:0;font-size:12px;">${doneInArea}/${allInArea.length} vistas (${pctArea}%) • ${hoursArea}h</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pctArea}%;background:${meta.color};"></div></div>
+            </div>
+          </summary>
+          <div class="syllabus-list" style="margin-top:10px;">${rowsHtml}</div>
+        </details>
+      `;
+    }).filter(Boolean).join("");
+
+    return `
+      <div class="planner-strip">
+        <span>Edital: <strong>${doneCount}/${totalTopics} (${pctTotal}%)</strong></span>
+        <span>Estudadas: <strong>${totalHours}h</strong></span>
+        <span>Pré-testes: <strong>${preAvg ? `${preAvg}/5` : "—"}</strong></span>
+        <span>Últimos 14d: <strong>${active14Count}/14 dias</strong></span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-header-row" style="margin-bottom:8px;">
+            <h3 style="margin:0;">Consistência (Últimos 14 dias)</h3>
+            <span class="muted" style="margin:0;font-size:12px;">${active14Count} dias ativos</span>
+          </div>
+          <div class="streak-grid">
+            ${days14.map(d => `
+              <div class="streak-day ${d.active ? "active" : ""}" title="${d.label}: ${d.count}h">
+                <span>${d.label.slice(0,2)}</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px;">Saúde da Memória (Revisão Espaçada)</h3>
+          <div class="diag-compact-list">
+            <div><span>🔴 Aprendendo</span><strong>${srsLearning}</strong> <small class="muted">(retorno em 1d)</small></div>
+            <div><span>🟡 Consolidando</span><strong>${srsConsolidating}</strong> <small class="muted">(4 a 10 dias)</small></div>
+            <div><span>🟢 Dominados</span><strong>${srsMastered}</strong> <small class="muted">(21 a 45 dias)</small></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-header-row" style="margin-bottom:10px;">
+        <h2 style="margin:0;">Conteúdo Completo por Área</h2>
+        <div class="segmented">
+          <button class="seg-btn ${devFilter === "all" ? "active" : ""}" data-dev-filter="all">Todos (${totalTopics})</button>
+          <button class="seg-btn ${devFilter === "done" ? "active" : ""}" data-dev-filter="done">✓ Vistas (${doneCount})</button>
+          <button class="seg-btn ${devFilter === "pending" ? "active" : ""}" data-dev-filter="pending">⏳ Faltam (${totalTopics - doneCount})</button>
+        </div>
+      </div>
+
+      <div class="dev-areas-stack">
+        ${areaCardsHtml || `<div class="empty-state">Nenhum tópico neste filtro ainda.</div>`}
+      </div>
+    `;
+  }
+
+  // ==================== SUB-ABA 4: METAS & SISU (LIMPA) ====================
   function renderSisuView(p, ctx) {
     const D = window.ENEM_DATA;
     const stats = ctx.computeAreaStats(ctx.activeSim);
@@ -958,6 +1086,9 @@ window.ENEM_PLANNER = (() => {
 
     container.querySelectorAll("[data-wave]").forEach(btn => {
       btn.addEventListener("click", () => { waveFilter = Number(btn.dataset.wave); render(ctx); });
+    });
+    container.querySelectorAll("[data-dev-filter]").forEach(btn => {
+      btn.addEventListener("click", () => { devFilter = btn.dataset.devFilter; render(ctx); });
     });
     container.querySelectorAll(".cb-syllabus").forEach(cb => {
       cb.addEventListener("change", () => {

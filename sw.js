@@ -1,13 +1,13 @@
-// Service Worker v4.3 — Inclui catálogo verificado de aulas gratuitas (lessons.js) + Pré-Teste 5q
-const CACHE_NAME = "enem-raiox-v4.3";
+// Service Worker v4.4 — Inclui sub-aba Desenvolvimento (mapa completo por área, streak 14d e memória SRS)
+const CACHE_NAME = "enem-raiox-v4.4";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.3",
+  "./styles.css?v=4.4",
   "./data.js?v=4.3",
   "./db.js?v=4.3",
   "./lessons.js?v=4.3",
-  "./planner.js?v=4.3",
+  "./planner.js?v=4.4",
   "./app.js?v=4.3",
   "./banks/enem2026.json",
   "./banks/enem2025.json",

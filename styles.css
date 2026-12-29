@@ -608,6 +608,17 @@ details.clean-fold[open] summary::after { content: "▴"; }
 .alt-card.pretest-correct { background: rgba(16, 185, 129, 0.18); border-color: var(--success); }
 .alt-card.pretest-wrong { background: rgba(239, 68, 68, 0.16); border-color: var(--danger); }
 
+/* Sub-aba Desenvolvimento (v4.4) */
+.streak-grid { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; }
+.streak-day {
+  aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center;
+  font-size: 10px; font-weight: 700; color: var(--muted);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.streak-day.active { background: var(--success); color: #fff; border-color: var(--success); }
+.dev-areas-stack { display: grid; gap: 10px; }
+.dev-area-card { padding: 14px 16px; }
+
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: grid !important; }
