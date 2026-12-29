@@ -661,6 +661,9 @@ body.light .jana-banner {
   background: linear-gradient(135deg, #fdf2f8, #fffbeb);
   border-color: #f9a8d4;
 }
+#btnCloudSync.sync-ok { border-color: rgba(16, 185, 129, 0.55); color: var(--success); }
+#btnCloudSync.sync-busy { border-color: rgba(59, 130, 246, 0.55); color: var(--primary); }
+#btnCloudSync.sync-err { border-color: rgba(239, 68, 68, 0.55); color: var(--danger); }
 
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }

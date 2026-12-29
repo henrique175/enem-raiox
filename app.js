@@ -175,12 +175,14 @@
   function scheduleSave() {
     const s = sim();
     s.updatedAt = new Date().toISOString();
+    root._syncUpdatedAt = Date.now();
     const ind = document.getElementById("saveIndicator");
     if (ind) ind.textContent = "Salvando...";
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       await DB.save(root);
       if (ind) ind.textContent = "✓ Salvo";
+      if (window.ENEM_SYNC) window.ENEM_SYNC.scheduleAutoPush();
     }, 180);
   }
 
@@ -2345,6 +2347,18 @@
     if (window.ENEM_PLANNER) window.ENEM_PLANNER.ensurePlanner(root);
     bindEvents();
     initUI();
+    if (window.ENEM_SYNC) {
+      window.ENEM_SYNC.init({
+        getRoot: () => root,
+        applyRemoteRoot: async remote => {
+          root = { ...createDefaultRoot(), ...remote };
+          if (!root.simulations || !root.simulations.length) root.simulations = [createSimulation()];
+          if (window.ENEM_PLANNER) window.ENEM_PLANNER.ensurePlanner(root);
+          await DB.save(root);
+          initUI();
+        }
+      });
+    }
   }
 
   boot();

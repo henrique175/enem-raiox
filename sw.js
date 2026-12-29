@@ -1,16 +1,17 @@
 // Service Worker v5.0 — UX nativa (ui-ux.js), tags exatas (question_tags.js), Riscar X, 2ª Passada, Listas 15q e Gráfico SVG
-const CACHE_NAME = "enem-raiox-v5.1";
+const CACHE_NAME = "enem-raiox-v5.2";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=5.1",
-  "./data.js?v=5.0",
-  "./db.js?v=5.0",
-  "./ui-ux.js?v=5.0",
-  "./question_tags.js?v=5.0",
-  "./lessons.js?v=5.0",
-  "./planner.js?v=5.1",
-  "./app.js?v=5.0",
+  "./styles.css?v=5.2",
+  "./data.js?v=5.2",
+  "./db.js?v=5.2",
+  "./ui-ux.js?v=5.2",
+  "./sync.js?v=5.2",
+  "./question_tags.js?v=5.2",
+  "./lessons.js?v=5.2",
+  "./planner.js?v=5.2",
+  "./app.js?v=5.2",
   "./banks/enem2026.json",
   "./banks/enem2025.json",
   "./banks/enem2024.json",

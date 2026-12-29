@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://enem.dev https://*.enem.dev https://raw.githubusercontent.com; connect-src 'self' https://api.enem.dev; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://enem.dev https://*.enem.dev https://raw.githubusercontent.com; connect-src 'self' https://api.enem.dev https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>ENEM Raio-X • Janaína — Rumo à Medicina</title>
-  <link rel="stylesheet" href="styles.css?v=5.1" />
+  <link rel="stylesheet" href="styles.css?v=5.2" />
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
       <div>
         <div class="brand-title-row">
           <h1>ENEM Raio-X • Janaína</h1>
-          <span class="version-pill">v5.1 💛</span>
+          <span class="version-pill">v5.2 💛</span>
           <span class="save-pill" id="saveIndicator">✓ Salvo</span>
         </div>
         <p class="subtitle" id="activeSimLabel">Carregando simulado...</p>
@@ -30,6 +30,7 @@
 
     <div class="topbar-actions">
       <button class="btn btn-primary btn-sm" id="btnInstallPwa" hidden>📲 Instalar App</button>
+      <button class="btn btn-ghost btn-sm" id="btnCloudSync" title="Sincronizar App Android e Versão Web">☁ Nuvem</button>
       <button class="btn btn-ghost btn-sm" id="btnTheme" title="Alternar entre modo claro e escuro" aria-label="Alternar tema claro e escuro">☀ Claro</button>
       <button class="btn btn-ghost btn-sm" id="btnExportJson" title="Fazer backup">⬇ Backup</button>
       <label class="btn btn-ghost btn-sm file-btn" title="Restaurar backup">
@@ -449,12 +450,13 @@
     <button class="bnav-btn" data-tab="planner"><span class="bnav-ico">🎯</span><span>Plano</span></button>
   </nav>
 
-  <script src="data.js?v=5.0"></script>
-  <script src="db.js?v=5.0"></script>
-  <script src="ui-ux.js?v=5.0"></script>
-  <script src="question_tags.js?v=5.0"></script>
-  <script src="lessons.js?v=5.0"></script>
-  <script src="planner.js?v=5.1"></script>
-  <script src="app.js?v=5.0"></script>
+  <script src="data.js?v=5.2"></script>
+  <script src="db.js?v=5.2"></script>
+  <script src="ui-ux.js?v=5.2"></script>
+  <script src="sync.js?v=5.2"></script>
+  <script src="question_tags.js?v=5.2"></script>
+  <script src="lessons.js?v=5.2"></script>
+  <script src="planner.js?v=5.2"></script>
+  <script src="app.js?v=5.2"></script>
 </body>
 </html>
