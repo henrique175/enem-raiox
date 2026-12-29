@@ -1,0 +1,12 @@
+{
+  "appId": "com.enemraiox.app",
+  "appName": "ENEM Raio-X",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0b1120"
+  }
+}
